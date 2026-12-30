@@ -1,6 +1,15 @@
 # Heater Tile
 
-Control a Bosch radiator thermostat from one small tile that looks like it belongs to Home Assistant. Set the temperature, start a boost, see when something needs attention, and tap its name for a pop-up with everything else.
+Control a **Bosch Radiator Thermostat II** from one small tile that looks like it belongs to Home Assistant. Set the temperature, start a boost, see when something needs attention, and tap its name for a pop-up with everything else.
+
+## Made for
+
+This card is made for one specific device and the way it is connected:
+
+- **Heater**: the **Bosch Radiator Thermostat II** (model BTH-RA).
+- **Connection**: [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BTH-RA.html). The card finds the functions of the heater by the names that Zigbee2MQTT gives them, so with another connection, such as ZHA or Bosch's own Smart Home Controller, most of them are missing.
+
+Other thermostats are not supported. The card may show their temperature, but it is not made for them or tested with them.
 
 ## How the boost works
 

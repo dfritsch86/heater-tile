@@ -11,6 +11,7 @@ const SHEETS = {
   '4-states': [['hall', []], ['cellar', []], ['plain', []]],
   '5-german': [['office', [], 'light', 'de'], ['bedroom', ['Zeitplan'], 'dark', 'de'], ['bedroom', ['Einstellungen'], 'light', 'de'], ['kitchen', ['Verlauf'], 'dark', 'de']],
   '7-settings': [['office', ['Settings']], ['office', ['Settings'], 'dark'], ['office', ['Einstellungen'], 'light', 'de'], ['office', ['Settings', 'Device']]],
+  '8-languages': [['office', ['Ajustes'], 'light', 'es'], ['office', ['Paramètres'], 'light', 'fr'], ['office', ['Impostazioni'], 'light', 'it'], ['office', ['Instellingen'], 'light', 'nl']],
   '6-boost': [['tiles'], ['kitchen', []], ['kitchen', [], 'dark'], ['options']],
 };
 
