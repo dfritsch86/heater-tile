@@ -119,34 +119,24 @@
     .page.lines { gap: 6px; }
     .page.lines h3:not(:first-child) { margin-top: 14px; }
     .control { position: relative; flex: none; width: calc(50% - 4px); }
-    /* The name above, the control below at full width. */
-    .row.two-rows { flex-wrap: wrap; row-gap: 4px; }
-    .two-rows .content { flex-basis: 100%; }
-    .page.lines .two-rows:not(:last-child) { margin-bottom: 10px; }
-    .control.wide { width: 100%; display: flex; gap: 8px; }
-    .wide ha-control-slider { flex: 1; min-width: 0; }
-    .wide ha-control-button { flex: none; width: 48px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     .value { position: relative; flex: none; max-width: 60%; font-size: 14px; color: var(--secondary-text-color); pointer-events: none; }
     h3 { margin: 4px 0 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--secondary-text-color); }
     hr { width: 100%; border: 0; border-top: 1px solid var(--divider-color); margin: 4px 0; }
     .arrow { position: relative; flex: none; color: var(--secondary-text-color); pointer-events: none; }
     .arrow:dir(rtl) { transform: scaleX(-1); }
-    ha-control-slider, ha-control-select, ha-control-select-menu, ha-control-switch { display: block; width: 100%; }
-    ha-control-slider { --control-slider-color: var(--color); --control-slider-background: var(--color); --control-slider-background-opacity: .2;
-      --control-slider-thickness: 36px; --control-slider-border-radius: 12px; }
-    .disabled ha-control-slider { --control-slider-color: var(--disabled-color); --control-slider-background: var(--disabled-color); }
+    ha-control-select, ha-control-select-menu, ha-control-switch { display: block; width: 100%; }
+    ha-control-number-buttons { --feature-height: 36px; --control-number-buttons-focus-color: var(--color); --control-number-buttons-border-radius: 12px; }
     ha-control-select { --control-select-color: var(--color); --control-select-thickness: 36px; --control-select-border-radius: 12px;
       --control-select-button-border-radius: 12px; --control-select-padding: 0; --mdc-icon-size: 18px; font-size: 13px; font-weight: 500; }
     ha-control-select-menu { height: 36px; line-height: 1.2; --control-select-menu-height: 36px; --control-select-menu-border-radius: 12px;
       --control-select-menu-focus-color: var(--color); }
-    ha-control-switch { --control-switch-on-color: var(--color); --control-switch-off-color: var(--color); --control-switch-thickness: 36px;
-      --control-switch-border-radius: 12px; --control-switch-padding: 0px; --mdc-icon-size: 20px; }
+    /* Three looks: the full color for on, a light one with a colored icon for off, and grey if it cannot be used. */
+    ha-control-switch { --control-switch-on-color: var(--color); --control-switch-off-color: color-mix(in srgb, var(--color) 35%, var(--card-background-color, #fff));
+      --control-switch-thickness: 36px; --control-switch-border-radius: 12px; --control-switch-padding: 0px; --mdc-icon-size: 20px; }
+    ha-control-switch:not(.on) ha-icon { color: var(--color); }
+    .disabled ha-control-switch { --control-switch-on-color: var(--disabled-color); --control-switch-off-color: var(--disabled-color); }
+    .disabled ha-control-switch ha-icon { color: #fff; }
     ha-control-button { width: 100%; height: 36px; --control-button-border-radius: 12px; --control-button-background-color: var(--color); --control-button-icon-color: var(--color); }
-    /* The value while dragging, with the look of the slider's own one. */
-    .bubble { position: fixed; inset: auto; margin: 0; border: 0; padding: .2em .4em; pointer-events: none; user-select: none;
-      transform: translate(-50%, -100%); font-size: 14px; line-height: normal; white-space: nowrap; border-radius: 12px;
-      color: var(--primary-text-color); background: var(--clear-background-color, var(--card-background-color));
-      box-shadow: 0 2px 5px rgba(0, 0, 0, .2); }
     .native { --feature-height: 36px; --feature-color: var(--color); }
     .buttons { display: flex; gap: 8px; }
     .buttons ha-control-button { flex: 1; width: auto; min-width: 0; --control-button-background-opacity: .2; }
@@ -220,109 +210,17 @@
     }
   }
 
-  // The value under a finger, with the look of that of Home Assistant's slider.
-  class Bubble {
-    constructor() { this.root = el('div', 'bubble', { popover: 'manual', ariaHidden: 'true' }); }
-
-    show(x, y, text) {
-      if (!this.root.isConnected) return;
-      this.root.textContent = text;
-      if (!this.root.matches(':popover-open')) this.root.showPopover();
-      const half = this.root.offsetWidth / 2 + 4;
-      this.root.style.left = `${clamp(x, half, window.innerWidth - half)}px`;
-      this.root.style.top = `${y - 4}px`;
-    }
-
-    hide() { if (this.root.matches(':popover-open')) this.root.hidePopover(); }
-  }
-
-  // Home Assistant's slider. A scrolling area, like that of a pop-up, cuts off the slider's own bubble with the value,
-  // so this one is a popover, which is drawn above everything.
-  class Slider extends Control {
-    constructor(onChange, format) {
+  // A number between a minus and a plus, as for the target temperature of a heater.
+  class Stepper extends Control {
+    constructor(onChange) {
       super(onChange);
-      this.format = format;
-      this.node = el('ha-control-slider', '', { tooltipMode: 'never' });
-      this.bubble = new Bubble();
-      this.root.append(this.node, this.bubble.root);
-      this.node.addEventListener('slider-moved', (ev) => {
-        const { value } = ev.detail;
-        this.moving = value !== undefined;
-        if (this.moving && this.onShow) this.onShow(this._exact(value));
-        if (this.moving) this._showBubble(value);
-        else {
-          this.bubble.hide();
-          // Nothing chosen: the movement was canceled.
-          queueMicrotask(() => { if (!this.moving && this.last) this.update(this.last); });
-        }
-      });
-      this.node.addEventListener('value-changed', (ev) => {
-        this.moving = false;
-        this.bubble.hide();
-        const value = Number(ev.detail.value);
-        if (Number.isFinite(value)) this.choose(value);
-      });
+      this.node = el('ha-control-number-buttons');
+      this.node.addEventListener('value-changed', (ev) => { if (Number.isFinite(ev.detail.value)) this.choose(Number(ev.detail.value.toFixed(4)), 700); });
+      this.root.append(this.node);
     }
 
-    // Only as many digits as the steps have.
-    _exact(value) { return Number((Math.round(value / this.node.step) * this.node.step).toFixed(4)); }
-
-    _showBubble(value) {
-      const { min, max } = this.node;
-      const box = this.node.getBoundingClientRect();
-      const handle = box.height / 4 + 4;
-      const part = (clamp(value, min, max) - min) / (max - min);
-      const x = handle / 2 + (getComputedStyle(this.root).direction === 'rtl' ? 1 - part : part) * (box.width - handle);
-      this.bubble.show(box.left + x, box.top, this.format(this._exact(value)));
-    }
-
-    show(value, { min, max, step }) {
-      Object.assign(this.node, { min, max, step, showHandle: value !== undefined });
-      if (this.moving) return;
-      this.node.value = value;
-      if (this.onShow) this.onShow(value);
-    }
-  }
-
-  // The slider with a button at each end for exact values. Holding a button keeps counting.
-  class ExactSlider extends Slider {
-    constructor(onChange, format) {
-      super(onChange, format);
-      this.root.classList.add('wide');
-      this.less = this._button('mdi:minus', -1);
-      this.more = this._button('mdi:plus', 1);
-      this.root.prepend(this.less);
-      this.node.after(this.more);
-    }
-
-    _button(icon, direction) {
-      const button = el('ha-control-button');
-      button.append(el('ha-icon', '', { icon }));
-      const count = () => {
-        const { min, max, step } = this.last;
-        const value = Number(clamp((this.value === undefined ? min : this.value) + direction * step, min, max).toFixed(4));
-        if (value !== this.value) this.choose(value, 700);
-      };
-      let timer;
-      let counted;
-      const stop = () => { clearTimeout(timer); clearInterval(timer); };
-      button.addEventListener('pointerdown', () => {
-        stop();
-        counted = false;
-        timer = setTimeout(() => { counted = true; timer = setInterval(count, 80); }, 400);
-      });
-      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
-      button.addEventListener('contextmenu', (ev) => ev.preventDefault());
-      button.addEventListener('click', () => { if (!counted) count(); counted = false; });
-      return button;
-    }
-
-    show(value, v) {
-      super.show(value, v);
-      this.less.label = `${v.name} −`;
-      this.more.label = `${v.name} +`;
-      this.less.disabled = !!v.gone || value === v.min;
-      this.more.disabled = !!v.gone || value === v.max;
+    show(value, { min, max, step, unit, digits, hass }) {
+      Object.assign(this.node, { min, max, step, unit, value, locale: hass.locale, formatOptions: { minimumFractionDigits: digits, maximumFractionDigits: digits } });
     }
   }
 
@@ -335,7 +233,12 @@
       this.root.append(this.node);
     }
 
-    show(value) { this.node.checked = !!value; }
+    // The color of the row can be grey while the switch is off, that of the switch is not.
+    show(value, { color }) {
+      this.node.checked = !!value;
+      this.node.classList.toggle('on', !!value);
+      if (color) this.node.style.setProperty('--color', color);
+    }
   }
 
   // A few choices next to each other: { value, label, icon }.
@@ -1198,8 +1101,7 @@
       const list = [];
       const section = (title, rows) => { const found = rows.filter(Boolean); if (found.length) list.push(this._title(title), ...found); };
       const onOff = (key, on, off, name, hint) => d.get(key) && this._switchLine(key, on, off, name, hint);
-      const number = (key, name) => d.get(key) && this._numberLine(key, name);
-      const value = (key, name, read) => d.get(key) && this._line(d.get(key).entity_id, undefined, (now) => ({ name, value: isKnown(now.get(key)) && read ? read(now.get(key), now) : now.hass.formatEntityState(now.get(key)) }));
+      const number = (key, name, step) => d.get(key) && this._numberLine(key, name, step);
       const option = (key) => (value_) => this._call('select', 'select_option', { entity_id: d.get(key).entity_id, option: value_ });
       const UPSIDE_DOWN = 'rotated_by_180_degrees';
 
@@ -1207,30 +1109,41 @@
         onOff('child_lock', 'mdi:lock', 'mdi:lock-open-variant', text.childLock),
         // The heater does not notice open windows by itself: this switch is how it is told about one.
         onOff('window_detection', 'mdi:window-open-variant', 'mdi:window-closed-variant', text.windowMode, text.windowModeHint),
-        number('local_temperature_calibration', text.offset),
-        // 0 means that none has ever sent a temperature.
-        value('remote_temperature', text.sensor, (st, now) => (Number(st.state) ? now.temperature(Number(st.state)) : '–')),
-        value('setpoint_change_source', text.changed, (st) => text.sources[st.state] || st.state),
-        d.weekly.length && this._link(text.weekly, (now) => this._weeklyPage(now), () => ({ name: text.weekly }), undefined, true),
+        number('local_temperature_calibration', text.offset, 0.5),
       ]);
       section(text.display, [
         d.get('displayed_temperature') && this._line(d.get('displayed_temperature').entity_id, new Choice(option('displayed_temperature')), (now) => ({ name: text.shows,
           control: { value: now.get('displayed_temperature').state, gone: isGone(now.get('displayed_temperature')), options: [{ value: 'measured_temperature', label: text.room }, { value: 'set_temperature', label: text.target }] } })),
-        number('display_brightness', text.brightness),
-        number('display_switch_on_duration', text.displayOff),
+        number('display_brightness', text.brightness, 10),
+        number('display_switch_on_duration', text.displayOff, 5),
         d.get('display_orientation') && this._line(d.get('display_orientation').entity_id,
           new Switch((on) => option('display_orientation')(on ? UPSIDE_DOWN : 'standard_arrangement'), 'mdi:rotate-3d-variant', 'mdi:format-vertical-align-top'),
           (now) => ({ name: text.rotate, control: { value: now.get('display_orientation').state === UPSIDE_DOWN, gone: isGone(now.get('display_orientation')) } })),
       ]);
-      section(text.device, [
+      // Only to look at, so on pages of their own.
+      const more = [
+        d.weekly.length && this._link(text.weekly, (now) => this._weeklyPage(now), () => ({ name: text.weekly }), undefined, true),
+        this._deviceRows(d).length && this._link(text.device, (now) => ({ lines: true, rows: this._deviceRows(now) }), (now) => ({ name: text.device,
+          state: numberOf(now.battery) === undefined ? undefined : `${text.battery} ${now.percent(numberOf(now.battery))}` }), undefined, true),
+      ].filter(Boolean);
+      if (more.length) list.push(...(list.length ? [{ root: el('hr') }] : []), ...more);
+      return { lines: true, rows: list };
+    }
+
+    _deviceRows(d) {
+      const { text } = d;
+      const value = (key, name, read) => d.get(key) && this._line(d.get(key).entity_id, undefined, (now) => ({ name, value: isKnown(now.get(key)) && read ? read(now.get(key), now) : now.hass.formatEntityState(now.get(key)) }));
+      return [
+        value('battery', text.battery, (st, now) => now.percent(Number(st.state))),
         value('pi_heating_demand', text.valve, (st, now) => now.percent(Number(st.state))),
+        // 0 means that none has ever sent a temperature.
+        value('remote_temperature', text.sensor, (st, now) => (Number(st.state) ? now.temperature(Number(st.state)) : '–')),
+        value('setpoint_change_source', text.changed, (st) => text.sources[st.state] || st.state),
         d.adapt && this._calibrationLine(),
         value('automatic_valve_adapt', text.requested),
-        value('battery', text.battery, (st, now) => now.percent(Number(st.state))),
         value('update', text.firmware, (st) => (isOn(st) ? text.update : text.upToDate)),
         value('error_state', text.fault, (st) => (st.state === 'ok' ? '–' : st.state)),
-      ]);
-      return { lines: true, rows: list };
+      ].filter(Boolean);
     }
 
     // The heater only accepts a calibration when it asks for one, or after one that failed.
@@ -1266,21 +1179,14 @@
         (d) => ({ name, state: hint, control: { value: isOn(d.get(key)), gone: isGone(d.get(key)) } }));
     }
 
-    _numberLine(key, name) {
-      const st = this._d.get(key);
-      const id = st.entity_id;
-      const unit = st.attributes.unit_of_measurement || '';
-      const format = (value) => (unit === '%' ? this._d.percent(value) : `${formatNumber(value, this._d.language, { minimumFractionDigits: st.attributes.step < 1 ? 1 : 0, maximumFractionDigits: 1 })} ${unit}`);
-      const slider = new ExactSlider((value) => this._call('number', 'set_value', { entity_id: id, value }), format);
-      const line = this._line(id, slider, (d) => {
-        const { min, max, step } = d.get(key).attributes;
-        const value = numberOf(d.get(key));
-        return { name, state: value === undefined ? undefined : format(value), control: { value, min, max, step, gone: isGone(d.get(key)) } };
+    // Coarser steps than the heater allows, to get there with a few taps. The details have the fine ones.
+    _numberLine(key, name, step) {
+      const id = this._d.get(key).entity_id;
+      return this._line(id, new Stepper((value) => this._call('number', 'set_value', { entity_id: id, value })), (d) => {
+        const st = d.get(key);
+        const { min, max, step: own, unit_of_measurement: unit } = st.attributes;
+        return { name, control: { value: numberOf(st), min, max, step: Math.max(step, own || 0), digits: own < 1 ? 1 : 0, unit, gone: isGone(st) } };
       });
-      // The number below the name follows the slider and the buttons right away.
-      slider.onShow = (value) => { if (value !== undefined) line.row.state.textContent = format(value); };
-      line.root.classList.add('two-rows');
-      return line;
     }
   }
 

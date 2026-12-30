@@ -7,9 +7,10 @@ const out = process.env.TEST_OUTPUT;
 const SHEETS = {
   '1-tiles': [['tiles'], ['options'], ['tiles', [], 'dark', 'de']],
   '2-popup': [['kitchen', []], ['bedroom', []], ['office', []], ['bathroom', []]],
-  '3-pages': [['bedroom', ['Schedule']], ['bedroom', ['Settings']], ['office', ['Settings', 'BOTTOM'], 'dark'], ['hall', ['Settings', 'Schedule stored']]],
+  '3-pages': [['bedroom', ['Schedule']], ['bedroom', ['Settings']], ['office', ['Settings', 'Device'], 'dark'], ['hall', ['Settings', 'Schedule stored']]],
   '4-states': [['hall', []], ['cellar', []], ['plain', []]],
   '5-german': [['office', [], 'light', 'de'], ['bedroom', ['Zeitplan'], 'dark', 'de'], ['bedroom', ['Einstellungen'], 'light', 'de'], ['kitchen', ['Verlauf'], 'dark', 'de']],
+  '7-settings': [['office', ['Settings']], ['office', ['Settings'], 'dark'], ['office', ['Einstellungen'], 'light', 'de'], ['office', ['Settings', 'Device']]],
   '6-boost': [['tiles'], ['kitchen', []], ['kitchen', [], 'dark'], ['options']],
 };
 
