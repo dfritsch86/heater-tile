@@ -14,7 +14,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class PretendProblem(HeaterEntity, BinarySensorEntity):
     platform_name = "binary_sensor"
-    _attr_device_class = BinarySensorDeviceClass.BATTERY
+
+    @property
+    def device_class(self):
+        return BinarySensorDeviceClass.BATTERY if self.key == "battery_low" else None
 
     @property
     def is_on(self):

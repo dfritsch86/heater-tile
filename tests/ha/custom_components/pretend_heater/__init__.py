@@ -27,7 +27,7 @@ def heater(name, area, **more):
         "number": {"display_brightness": [100, 0, 100, 10, "%"], "display_switch_on_duration": [10, 5, 30, 1, "s"],
                    "local_temperature_calibration": [0, -5, 5, 0.1, "°C"], "remote_temperature": [20.0, 0, 35, 0.01, "°C"]},
         "sensor": {"pi_heating_demand": 0, "valve_adapt_status": "success", "error_state": "ok", "battery": 100, "setpoint_change_source": "externally"},
-        "binary_sensor": {"battery_low": False},
+        "binary_sensor": {"battery_low": False, "automatic_valve_adapt": False},
         "text": {f"weekly_schedule_{day}": "" for day in DAYS},
     }
     for key, value in more.items():

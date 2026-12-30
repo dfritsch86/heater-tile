@@ -729,7 +729,7 @@
     en: { mode: 'Mode', boost: 'Boost', stop: 'Stop', left: '{n} left', upTo: 'up to {n}', schedule: 'Schedule', at: '{v} at {t}', history: 'History', day: 'Last 24 hours', settings: 'Settings', off: 'Off', now: 'now',
       paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
       controls: 'Controls', display: 'Display', device: 'Device', childLock: 'Child lock', windowMode: 'Pause heating', windowModeHint: 'while a window is open', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
-      offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
+      offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
       adapt: { none: 'Not done yet', ready_to_calibrate: 'Needed', calibration_in_progress: 'Running', error: 'Failed', success: 'Done' }, battery: 'Battery', firmware: 'Firmware', upToDate: 'Up to date', update: 'Update available',
       changed: 'Target last set', sources: { manual: 'on the heater', schedule: 'by its own schedule', externally: 'by Home Assistant' }, weekly: 'Schedule stored in the heater', weeklyHint: 'Used in Auto mode',
       entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons', stateContent: 'State content', hideState: 'Hide state',
@@ -739,7 +739,7 @@
     de: { mode: 'Modus', boost: 'Boost', stop: 'Stopp', left: 'noch {n}', upTo: 'bis zu {n}', schedule: 'Zeitplan', at: '{v} um {t}', history: 'Verlauf', day: 'Letzte 24 Stunden', settings: 'Einstellungen', off: 'Aus', now: 'jetzt',
       paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
       controls: 'Bedienung', display: 'Display', device: 'Gerät', childLock: 'Kindersicherung', windowMode: 'Heizen pausieren', windowModeHint: 'solange ein Fenster offen ist', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
-      offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
+      offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
       adapt: { none: 'Noch nicht erfolgt', ready_to_calibrate: 'Nötig', calibration_in_progress: 'Läuft', error: 'Fehlgeschlagen', success: 'Erledigt' }, battery: 'Batterie', firmware: 'Firmware', upToDate: 'Aktuell', update: 'Update verfügbar',
       changed: 'Ziel zuletzt gesetzt', sources: { manual: 'am Thermostat', schedule: 'vom eigenen Zeitplan', externally: 'von Home Assistant' }, weekly: 'Zeitplan im Thermostat', weeklyHint: 'Gilt im Modus Auto',
       entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten', stateContent: 'Statusinhalt', hideState: 'Status ausblenden',
@@ -749,7 +749,7 @@
     es: { mode: 'Modo', boost: 'Boost', stop: 'Parar', left: 'queda {n}', upTo: 'hasta {n}', schedule: 'Horario', at: '{v} a las {t}', history: 'Historial', day: 'Últimas 24 horas', settings: 'Ajustes', off: 'Apagado', now: 'ahora',
       paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
       controls: 'Controles', display: 'Pantalla', device: 'Dispositivo', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción', windowModeHint: 'con una ventana abierta', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
-      offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
+      offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
       adapt: { none: 'Sin hacer', ready_to_calibrate: 'Necesaria', calibration_in_progress: 'En curso', error: 'Fallida', success: 'Hecha' }, battery: 'Batería', firmware: 'Firmware', upToDate: 'Actualizado', update: 'Actualización disponible',
       changed: 'Último ajuste', sources: { manual: 'en el termostato', schedule: 'por su propio horario', externally: 'por Home Assistant' }, weekly: 'Horario guardado en el termostato', weeklyHint: 'Se usa en modo Auto',
       entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones', stateContent: 'Contenido del estado', hideState: 'Ocultar estado',
@@ -759,7 +759,7 @@
     fr: { mode: 'Mode', boost: 'Boost', stop: 'Arrêter', left: 'reste {n}', upTo: 'jusqu\'à {n}', schedule: 'Programme', at: '{v} à {t}', history: 'Historique', day: 'Dernières 24 heures', settings: 'Paramètres', off: 'Éteint', now: 'maintenant',
       paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
       controls: 'Commandes', display: 'Écran', device: 'Appareil', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'quand une fenêtre est ouverte', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
-      offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
+      offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
       adapt: { none: 'Pas encore fait', ready_to_calibrate: 'Nécessaire', calibration_in_progress: 'En cours', error: 'Échoué', success: 'Fait' }, battery: 'Batterie', firmware: 'Micrologiciel', upToDate: 'À jour', update: 'Mise à jour disponible',
       changed: 'Dernier réglage', sources: { manual: 'sur le thermostat', schedule: 'par son programme', externally: 'par Home Assistant' }, weekly: 'Programme dans le thermostat', weeklyHint: 'Utilisé en mode Auto',
       entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons', stateContent: 'Contenu de l\'état', hideState: 'Masquer l\'état',
@@ -769,7 +769,7 @@
     it: { mode: 'Modalità', boost: 'Boost', stop: 'Ferma', left: 'resta {n}', upTo: 'fino a {n}', schedule: 'Programma', at: '{v} alle {t}', history: 'Cronologia', day: 'Ultime 24 ore', settings: 'Impostazioni', off: 'Spento', now: 'ora',
       paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
       controls: 'Comandi', display: 'Schermo', device: 'Dispositivo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'con una finestra aperta', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
-      offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
+      offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
       adapt: { none: 'Non ancora fatta', ready_to_calibrate: 'Necessaria', calibration_in_progress: 'In corso', error: 'Non riuscita', success: 'Fatta' }, battery: 'Batteria', firmware: 'Firmware', upToDate: 'Aggiornato', update: 'Aggiornamento disponibile',
       changed: 'Ultima impostazione', sources: { manual: 'sul termostato', schedule: 'dal suo programma', externally: 'da Home Assistant' }, weekly: 'Programma nel termostato', weeklyHint: 'Usato in modalità Auto',
       entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti', stateContent: 'Contenuto dello stato', hideState: 'Nascondi stato',
@@ -779,7 +779,7 @@
     nl: { mode: 'Modus', boost: 'Boost', stop: 'Stop', left: 'nog {n}', upTo: 'tot {n}', schedule: 'Schema', at: '{v} om {t}', history: 'Geschiedenis', day: 'Laatste 24 uur', settings: 'Instellingen', off: 'Uit', now: 'nu',
       paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
       controls: 'Bediening', display: 'Scherm', device: 'Apparaat', childLock: 'Kinderslot', windowMode: 'Verwarmen pauzeren', windowModeHint: 'zolang een raam open is', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
-      offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
+      offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
       adapt: { none: 'Nog niet gedaan', ready_to_calibrate: 'Nodig', calibration_in_progress: 'Bezig', error: 'Mislukt', success: 'Klaar' }, battery: 'Batterij', firmware: 'Firmware', upToDate: 'Bijgewerkt', update: 'Update beschikbaar',
       changed: 'Doel laatst ingesteld', sources: { manual: 'op de thermostaat', schedule: 'door eigen schema', externally: 'door Home Assistant' }, weekly: 'Schema in de thermostaat', weeklyHint: 'Gebruikt in de modus Auto',
       entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen', stateContent: 'Statusinhoud', hideState: 'Status verbergen',
@@ -883,7 +883,7 @@
   // renames an entity. Longer ones first, because "battery" is also the start of "battery_low".
   const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   const FUNCTIONS = ['boost_heating', 'child_lock', 'window_detection', 'displayed_temperature', 'display_brightness', 'display_orientation', 'display_switch_on_duration',
-    'local_temperature_calibration', 'remote_temperature', 'pi_heating_demand', 'valve_adapt_status', 'valve_adapt_process', 'error_state', 'battery', 'battery_low',
+    'local_temperature_calibration', 'remote_temperature', 'pi_heating_demand', 'valve_adapt_status', 'valve_adapt_process', 'automatic_valve_adapt', 'error_state', 'battery', 'battery_low',
     'setpoint_change_source', 'update', ...DAYS.map((day) => `weekly_schedule_${day}`)].sort((a, b) => b.length - a.length);
   const functionOf = (id) => FUNCTIONS.find((key) => new RegExp(`^0x[0-9a-f]+_(switch_)?${key}_`).test(id));
 
@@ -1208,7 +1208,8 @@
         // The heater does not notice open windows by itself: this switch is how it is told about one.
         onOff('window_detection', 'mdi:window-open-variant', 'mdi:window-closed-variant', text.windowMode, text.windowModeHint),
         number('local_temperature_calibration', text.offset),
-        value('remote_temperature', text.sensor),
+        // 0 means that none has ever sent a temperature.
+        value('remote_temperature', text.sensor, (st, now) => (Number(st.state) ? now.temperature(Number(st.state)) : '–')),
         value('setpoint_change_source', text.changed, (st) => text.sources[st.state] || st.state),
         d.weekly.length && this._link(text.weekly, (now) => this._weeklyPage(now), () => ({ name: text.weekly }), undefined, true),
       ]);
@@ -1224,6 +1225,7 @@
       section(text.device, [
         value('pi_heating_demand', text.valve, (st, now) => now.percent(Number(st.state))),
         d.adapt && this._calibrationLine(),
+        value('automatic_valve_adapt', text.requested),
         value('battery', text.battery, (st, now) => now.percent(Number(st.state))),
         value('update', text.firmware, (st) => (isOn(st) ? text.update : text.upToDate)),
         value('error_state', text.fault, (st) => (st.state === 'ok' ? '–' : st.state)),
