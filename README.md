@@ -20,7 +20,7 @@ Control a **Bosch Radiator Thermostat II** from one small tile that looks like i
 
 ## Requirements
 
-- Home Assistant 2026.8 or newer (tested with 2026.12)
+- Home Assistant 2026.9 or newer (tested with 2026.12)
 - A **Bosch Radiator Thermostat II** (BTH-RA)
 - **Zigbee2MQTT**, connected to Home Assistant. The card finds the functions of the heater by the names that Zigbee2MQTT gives them. With another connection, such as ZHA or Bosch's own Smart Home Controller, most of them are missing.
 
@@ -56,13 +56,15 @@ entity: climate.bedroom
 | `temperature_graph` | `false` hides the graph of the last 24 hours in the pop-up (default: `true`) |
 | `windows` | A list of window sensors to watch (default: the window sensors in the same area as the heater) |
 | `boost_minutes` | Up to three times for the boost buttons (default: `[60, 120]`). Needs the [boost to be set up](#how-the-boost-works) |
-| `features` | The controls on the tile: `target-temperature`, `climate-hvac-modes`, `climate-preset-modes`, `trend-graph`, and `custom:heater-tile-boost` for the boost (default: the target temperature next to the name). `[]` for none |
+| `features` | The controls on the tile, see [Features](#features): `target-temperature`, `climate-hvac-modes`, `climate-preset-modes`, `trend-graph`, and `custom:heater-tile-boost` for the boost (default: the target temperature next to the name). `[]` for none |
 | `features_position` | `bottom`: all below the name. `inline`: the first one next to the name, the others below. Without `features`, the target temperature is `inline`; with them, the default is `bottom` |
 | `tap_action`, `icon_tap_action` | An [action](https://www.home-assistant.io/dashboards/actions/) for a tap on the name or the icon, instead of the pop-up |
 | `hold_action`, `icon_hold_action` | An action for holding the name or the icon (default: none) |
 | `double_tap_action`, `icon_double_tap_action` | An action for a double tap on the name or the icon (default: none). With it, a single tap reacts a moment later |
 
-The boost buttons are also a feature for Home Assistant's own tile card: choose **Boost** under **Add feature**.
+### Features
+
+Add them in the card's settings with **Add feature**, as on Home Assistant's own tile, and drag them into the order you like. The boost buttons are also a feature for Home Assistant's own tile card: choose **Boost** under **Add feature**.
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/features.png" width="412" alt="A tile with the target temperature next to the name, and the modes and boost buttons below">
 
@@ -116,7 +118,9 @@ tap_action:
 
 The card is built from Home Assistant's own elements: the icon, the name, the buttons, the features and the pop-up. That is why it looks and reacts like the tile card and follows your theme. They are not an official interface for custom cards, so an update of Home Assistant can require an update of this card.
 
-Every change is tested automatically in several versions of Home Assistant, see [tests](https://github.com/dfritsch86/heater-tile/tree/main/tests). The [changelog](https://github.com/dfritsch86/heater-tile/blob/main/CHANGELOG.md) lists what is new. Does something not work? Please [open an issue](https://github.com/dfritsch86/heater-tile/issues).
+Every change is tested automatically in several versions of Home Assistant, see [tests](https://github.com/dfritsch86/heater-tile/tree/main/tests). The [changelog](https://github.com/dfritsch86/heater-tile/blob/main/CHANGELOG.md) lists what is new.
+
+Something not working? Please [open an issue](https://github.com/dfritsch86/heater-tile/issues).
 
 ## How the boost works
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 (2026-12-30)
+
+**Fixed**
+- The pop-up no longer stops updating when the dashboard is rebuilt while it is open, for example after a lost connection. Temperatures, battery, valve and everything else in it stay up to date, and its buttons keep working.
+
+**Better**
+- The readme explains how to add features to the tile.
+
+**Changed**
+- The card now needs Home Assistant 2026.9 or newer (before: 2026.8).
+- The version jumps from 0.1.0 to 0.12.0: from now on, Heater Tile, Dyson Tile and Hue Room Tile always have the same number, because they share a part of their code.
+
 ## 0.1.0 (2026-12-30)
 
 The first version, made for the Bosch Radiator Thermostat II (BTH-RA) with Zigbee2MQTT.

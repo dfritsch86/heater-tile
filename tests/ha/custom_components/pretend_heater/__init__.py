@@ -48,6 +48,12 @@ HEATERS = {
     # Another make: a thermostat and nothing else.
     "plain": heater("Plain thermostat", "Living room", climate={"modes": ["off", "heat", "cool", "heat_cool"], "action": None}, switch=None, select=None, number=None,
                     sensor=None, binary_sensor=None, text=None, plain=True),
+    # Each for one test that changes something, so that the tests can run side by side.
+    "attic": heater("Heater Attic", "Attic", climate={"action": "heating", "room": 18.5, "target": 20}, sensor={"pi_heating_demand": 65}),
+    "guest": heater("Heater Guest room", "Guest room"),
+    "boost_a": heater("Heater A", "Boost A"),
+    "boost_b": heater("Heater B", "Boost B"),
+    "boost_c": heater("Heater C", "Boost C"),
 }
 
 # As those of the Scheduler integration.
@@ -56,7 +62,10 @@ SCHEDULES = {
     "bedroom_weekend": ["Heater Schedule: Weekend", "bedroom", [("00:00:00", "09:00:00", 16.5), ("09:00:00", "23:00:00", 21), ("23:00:00", "00:00:00", 0)]],
     "bathroom": ["Heater Schedule: Bathroom", "bathroom", [("00:00:00", "06:00:00", 17), ("06:00:00", "00:00:00", 22)]],
 }
-WINDOWS = {"bedroom_window": ["Bedroom window", "Bedroom", "window"], "kitchen_oven": ["Oven door", "Kitchen", "door"], "kitchen_window": ["Kitchen window", "Kitchen", "opening"]}
+SCHEDULES["guest"] = ["Heater Schedule: Guest", "guest", SCHEDULES["bedroom"][2]]
+SCHEDULES["guest_weekend"] = ["Heater Schedule: Weekend guests", "guest", SCHEDULES["bedroom_weekend"][2]]
+WINDOWS = {"bedroom_window": ["Bedroom window", "Bedroom", "window"], "kitchen_oven": ["Oven door", "Kitchen", "door"], "kitchen_window": ["Kitchen window", "Kitchen", "opening"],
+           "attic_hatch": ["Attic hatch", "Attic", "door"], "attic_window": ["Attic window", "Attic", "opening"]}
 
 
 def start():
@@ -79,8 +88,14 @@ async def async_setup_entry(hass, entry):
     home = entry.runtime_data = Home(hass)
 
     async def reset(call):
+        """Everything, or {"heater": "bedroom"} with its schedules and the windows of its room."""
+        only = call.data.get("heater")
+        belongs = {"heaters": lambda key: key, "schedules": lambda key: SCHEDULES[key][1],
+                   "windows": lambda key: next((name for name, one in HEATERS.items() if one["area"] == WINDOWS[key][1]), None)}
         for part, values in start().items():
             for key, value in values.items():
+                if only and belongs[part](key) != only:
+                    continue
                 if isinstance(value, dict):
                     home.all[part][key].clear()
                     home.all[part][key].update(value)

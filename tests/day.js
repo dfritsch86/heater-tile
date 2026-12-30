@@ -22,7 +22,9 @@ module.exports = () => {
   // Home Assistant hands out a new object with every change, so the cards get theirs from here.
   const find = (root, found = []) => { for (const node of root.querySelectorAll('*')) { if (node.localName === 'heater-tile') found.push(node); if (node.shadowRoot) find(node.shadowRoot, found); } return found; };
   for (const tile of find(document)) {
-    const proto = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tile), 'hass');
+    let owner = tile;
+    while (!Object.getOwnPropertyDescriptor(owner, 'hass')) owner = Object.getPrototypeOf(owner);
+    const proto = Object.getOwnPropertyDescriptor(owner, 'hass');
     Object.defineProperty(tile, 'hass', { configurable: true, get: proto.get, set(value) { proto.set.call(this, { ...value, callWS: fake }); } });
     tile.hass = hass;
     tile.refresh();

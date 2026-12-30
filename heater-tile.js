@@ -7,10 +7,12 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.1.0';
+  // One number for Heater Tile, Dyson Tile and Hue Room Tile: the same number means the same shared code.
+  const VERSION = '0.12.0';
 
-  // ================================================================ shared: helpers
-  // The parts called "shared" know nothing about heaters. They are the same in the other tiles.
+  const README = 'https://github.com/dfritsch86/heater-tile';
+
+  // ================================================================ helpers
 
   const el = (tag, cls, props) => {
     const node = document.createElement(tag);
@@ -24,7 +26,6 @@
   const numberOf = (st) => (isKnown(st) && Number.isFinite(Number(st.state)) ? Number(st.state) : undefined);
   const OFF = 'var(--state-inactive-color, #9e9e9e)';
   const RED = 'var(--red-color, #f44336)';
-  const README = 'https://github.com/dfritsch86/heater-tile';
   // An error keeps the device from doing its job. With a warning it still works, but somebody should take care of it.
   const WARNING = 'var(--warning-color, #ffa600)';
   const problemColor = (problem) => (problem.warning ? WARNING : RED);
@@ -55,7 +56,47 @@
     return [minutes >= 60 && unit(Math.floor(minutes / 60), 'hour'), minutes % 60 && unit(minutes % 60, 'minute')].filter(Boolean).join(' ');
   }
 
-  // ================================================================ shared: Home Assistant's elements
+  // Only the states of this device matter, of all that change in a home.
+  const isSame = (old, hass, d) => !!old && !!d && !!d.ids && old.entities === hass.entities && old.localize === hass.localize && old.locale === hass.locale
+    && old.formatEntityState === hass.formatEntityState && !d.ids.some((id) => old.states[id] !== hass.states[id]);
+
+  // The chosen name: a text, or what Home Assistant's name setting made of it.
+  const nameFor = (hass, st, { name }) => (typeof name === 'string' ? name : name ? hass.formatEntityName(st, name) : st.attributes.friendly_name || st.entity_id);
+
+  // ================================================================ words every card needs
+
+  // Only those Home Assistant has no translation for. A card adds its own in TEXT, which wins if a word is in both.
+  const WORDS = {
+    en: { mode: 'Mode', settings: 'Settings', off: 'Off', left: '{n} left', device: 'Device', firmware: 'Firmware', upToDate: 'Up to date', update: 'Update available',
+      showProblems: 'Show errors and warnings', problemsHint: 'Badge on the icon, and the message instead of the state. The pop-up always shows them.',
+      stateContent: 'State content', hideState: 'Hide state', cChanged: 'Last changed', tap: 'Default: opens the pop-up' },
+    de: { mode: 'Modus', settings: 'Einstellungen', off: 'Aus', left: 'noch {n}', device: 'Gerät', firmware: 'Firmware', upToDate: 'Aktuell', update: 'Update verfügbar',
+      showProblems: 'Fehler und Warnungen anzeigen', problemsHint: 'Badge am Symbol und die Meldung anstelle des Status. Das Pop-up zeigt sie immer.',
+      stateContent: 'Statusinhalt', hideState: 'Status ausblenden', cChanged: 'Zuletzt geändert', tap: 'Standard: öffnet das Pop-up' },
+    es: { mode: 'Modo', settings: 'Ajustes', off: 'Apagado', left: 'queda {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Actualizado', update: 'Actualización disponible',
+      showProblems: 'Mostrar errores y avisos', problemsHint: 'Insignia en el icono y el mensaje en lugar del estado. La ventana emergente los muestra siempre.',
+      stateContent: 'Contenido del estado', hideState: 'Ocultar estado', cChanged: 'Último cambio', tap: 'Por defecto: abre la ventana' },
+    fr: { mode: 'Mode', settings: 'Paramètres', off: 'Éteint', left: 'reste {n}', device: 'Appareil', firmware: 'Micrologiciel', upToDate: 'À jour', update: 'Mise à jour disponible',
+      showProblems: 'Afficher les erreurs et avertissements', problemsHint: 'Badge sur l\'icône et message à la place de l\'état. La fenêtre contextuelle les affiche toujours.',
+      stateContent: 'Contenu de l\'état', hideState: 'Masquer l\'état', cChanged: 'Dernière modification', tap: 'Par défaut : ouvre la fenêtre' },
+    it: { mode: 'Modalità', settings: 'Impostazioni', off: 'Spento', left: 'resta {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Aggiornato', update: 'Aggiornamento disponibile',
+      showProblems: 'Mostra errori e avvisi', problemsHint: 'Badge sull\'icona e messaggio al posto dello stato. La finestra popup li mostra sempre.',
+      stateContent: 'Contenuto dello stato', hideState: 'Nascondi stato', cChanged: 'Ultima modifica', tap: 'Predefinito: apre la finestra' },
+    nl: { mode: 'Modus', settings: 'Instellingen', off: 'Uit', left: 'nog {n}', device: 'Apparaat', firmware: 'Firmware', upToDate: 'Bijgewerkt', update: 'Update beschikbaar',
+      showProblems: 'Fouten en waarschuwingen tonen', problemsHint: 'Badge op het pictogram en de melding in plaats van de status. De pop-up toont ze altijd.',
+      stateContent: 'Inhoud van de status', hideState: 'Status verbergen', cChanged: 'Laatst gewijzigd', tap: 'Standaard: opent de pop-up' },
+  };
+
+  const texts = {};
+  function textFor(language) {
+    const wanted = (language || 'en').split('-')[0];
+    const key = TEXT[wanted] ? wanted : 'en';
+    return texts[key] = texts[key] || { ...WORDS[key], ...TEXT[key] };
+  }
+  // The editor form gets no data, but Home Assistant sets the page's language.
+  const editorText = () => textFor(document.documentElement.lang);
+
+  // ================================================================ Home Assistant's elements
 
   // Home Assistant's own cards leave taps, holds and double taps to one shared element.
   function listenForPresses(node, options) {
@@ -84,7 +125,10 @@
     }
   }
 
-  const STYLE = `
+  // ================================================================ the look
+
+  // A card adds what only it has.
+  const BASE_STYLE = `
     ha-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
     /* A row has the structure of Home Assistant's own tile: a background that reacts to presses, and on it the
        icon, the name and the controls. */
@@ -104,14 +148,15 @@
     .badge span { font-size: 11px; font-weight: 700; line-height: 16px; }
     .badge { position: absolute; top: -3px; inset-inline-end: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--badge-color, ${RED}); color: #fff;
       display: flex; align-items: center; justify-content: center; --mdc-icon-size: 12px; }
-    /* On the tile, sizes count from the outer edge of the card, whatever the width of the theme's border. */
-    ha-card { --border: var(--ha-card-border-width, 1px); justify-content: space-between;
+    /* On the tile, sizes count from the outer edge of the card, whatever the width of the theme's border.
+       A plain card has no frame and looks like a page of the pop-up. */
+    ha-card:not(.plain) { --border: var(--ha-card-border-width, 1px); justify-content: space-between;
       transition: box-shadow .18s ease-in-out, border-color .18s ease-in-out; }
-    ha-card:has(.background:focus-visible) { border-color: var(--color);
+    ha-card:not(.plain):has(.background:focus-visible) { border-color: var(--color);
       box-shadow: var(--ha-card-box-shadow, 0 0 0 0 transparent), 0 0 0 1px var(--color); }
-    ha-card .row { position: static; flex: 1; gap: 0; margin: calc(-1 * var(--border)); }
-    ha-card .background { inset: 0; margin: calc(-1 * var(--border)); box-shadow: none; }
-    ha-card .content { min-height: var(--row-height, 56px); padding: 0 10px; }
+    ha-card:not(.plain) .row { position: static; flex: 1; gap: 0; margin: calc(-1 * var(--border)); }
+    ha-card:not(.plain) .background { inset: 0; margin: calc(-1 * var(--border)); box-shadow: none; }
+    ha-card:not(.plain) .content { min-height: var(--row-height, 56px); padding: 0 10px; }
     .features { position: relative; box-sizing: border-box; --feature-color: var(--color); }
     .row > .features { flex: none; width: calc(50% - var(--column-gap, 0px) / 2 - 12px); padding-inline-end: 12px; --feature-height: 36px; }
     ha-card > .features { --side: calc(12px - var(--border)); padding: 0 var(--side) var(--side); margin-top: var(--border); }
@@ -123,50 +168,11 @@
     /* The pop-up. */
     .page { display: flex; flex-direction: column; gap: 12px; }
     .page.lines { gap: 6px; }
-    /* Another card inside the pop-up, without a frame of its own. */
-    .scheduler { margin: 0 -16px; --ha-card-border-width: 0; --ha-card-box-shadow: none; --ha-card-background: transparent; }
     .page.lines h3:not(:first-child) { margin-top: 14px; }
     .control { position: relative; flex: none; width: calc(50% - 4px); }
     .value { position: relative; flex: none; max-width: 60%; font-size: 14px; color: var(--secondary-text-color); pointer-events: none; }
-    /* What the schedules plan for today. */
-    .pictures { display: flex; flex-direction: column; gap: 14px; }
-    .pictures:not(:has(> :not(hr, [hidden]))) { display: none; }
-    .pictures h3 { margin: 0 0 8px; }
-    .day { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
-    .day[hidden], .temperatures[hidden], .temperatures [hidden] { display: none; }
-    .blocks { position: relative; height: 32px; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
-    .blocks span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-      font-size: 12px; font-weight: 500; color: var(--primary-text-color); box-shadow: inset -2px 0 var(--ha-dialog-surface-background, var(--card-background-color, #fff)); }
-    .blocks span:last-child { box-shadow: none; }
-    .blocks span.current { color: #fff; }
-    .day i { position: absolute; top: 1px; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--color); }
-    .times { position: relative; height: 16px; }
-    .day .times { top: 7px; margin-bottom: 7px; }
-    .times span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
-    .times span:first-child:not(.free) { transform: none; }
-    .times span:last-child:not(.free) { transform: translateX(-100%); }
-    /* Room and target of the last 24 hours. Sideways movements belong to the graph, up and down still scrolls. */
-    .temperatures { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
-    .plot { position: relative; height: 104px; margin-right: 30px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
-      -webkit-touch-callout: none; border-radius: 4px; }
-    .plot:focus { outline: none; }
-    .plot:focus-visible { box-shadow: 0 0 0 2px var(--divider-color); }
-    .plot svg { display: block; width: 100%; height: 104px; }
-    .plot path, .plot line { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-    .plot line { stroke: var(--divider-color); }
-    .plot .room { stroke: var(--color); stroke-width: 2.25px; }
-    .plot .target { stroke: var(--secondary-text-color); stroke-width: 1.5px; stroke-dasharray: 1 4; }
-    .plot .heating { fill: var(--color); opacity: .25; }
-    .plot .degrees { position: absolute; left: calc(100% + 6px); transform: translateY(-50%); }
-    .plot .at { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--secondary-text-color); pointer-events: none; }
-    .plot .dot { position: absolute; width: 8px; height: 8px; margin: -6px 0 0 -6px; border: 2px solid var(--card-background-color, #fff); border-radius: 50%; background: var(--color); pointer-events: none; }
-    .temperatures .times { margin: 5px 30px 0 0; }
-    .legend { display: flex; justify-content: center; gap: 16px; margin-top: 4px; font-size: 12px; }
-    .legend span { display: flex; align-items: center; gap: 6px; }
-    .legend span::before { content: ''; width: 14px; border-top: 2px solid var(--color); }
-    .legend .target::before { border-top: 2px dotted var(--secondary-text-color); }
-    .legend .heating::before { width: 12px; height: 12px; border: 0; border-radius: 3px; background: var(--color); opacity: .3; }
-    .bubble { position: fixed; inset: auto; margin: 0; border: 0; padding: .2em .5em; pointer-events: none; user-select: none;
+    /* The value next to a finger or the mouse, with the look of that of Home Assistant's slider. */
+    .bubble { position: fixed; inset: auto; margin: 0; border: 0; padding: .2em .4em; pointer-events: none; user-select: none;
       transform: translate(-50%, -100%); font-size: 14px; line-height: normal; white-space: nowrap; border-radius: 12px;
       color: var(--primary-text-color); background: var(--clear-background-color, var(--card-background-color));
       box-shadow: 0 2px 5px rgba(0, 0, 0, .2); }
@@ -175,7 +181,6 @@
     .arrow { position: relative; flex: none; color: var(--secondary-text-color); pointer-events: none; }
     .arrow:dir(rtl) { transform: scaleX(-1); }
     ha-control-select, ha-control-select-menu, ha-control-switch { display: block; width: 100%; }
-    ha-control-number-buttons { --feature-height: 36px; --control-number-buttons-focus-color: var(--color); --control-number-buttons-border-radius: 12px; }
     ha-control-select { --control-select-color: var(--color); --control-select-thickness: 36px; --control-select-border-radius: 12px;
       --control-select-button-border-radius: 12px; --control-select-padding: 0; --mdc-icon-size: 18px; font-size: 13px; font-weight: 500; }
     ha-control-select-menu { height: 36px; line-height: 1.2; --control-select-menu-height: 36px; --control-select-menu-border-radius: 12px;
@@ -188,36 +193,16 @@
     .disabled ha-control-switch ha-icon { color: #fff; }
     ha-control-button { width: 100%; height: 36px; --control-button-border-radius: 12px; --control-button-background-color: var(--color); --control-button-icon-color: var(--color); }
     .native { --feature-height: 36px; --feature-color: var(--color); }
-    .buttons { display: flex; gap: 8px; }
-    .buttons ha-control-button { flex: 1; width: auto; min-width: 0; --control-button-background-opacity: .2; }
-    .buttons ha-control-button.solid { --control-button-background-opacity: 1; }
-    .inside { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--color); --mdc-icon-size: 20px; }
-    .solid .inside { color: #fff; }
-    .buttons ha-control-button[disabled] .inside { color: var(--disabled-text-color); }
-    .hint { margin: 0; font-size: 14px; color: var(--secondary-text-color); }
-    .slots { margin: 0 -8px; font-size: 14px; line-height: 20px; }
-    .slots.off { opacity: .5; }
-    .slot { display: flex; gap: 12px; padding: 8px; border-radius: 12px; position: relative; }
-    .slot b { flex: 1; text-align: end; font-weight: 500; color: var(--color); }
-    .slot.current { font-weight: 500; }
-    .slot.current::before { content: ''; position: absolute; inset: 0; border-radius: 12px; background: var(--color); opacity: .15; }
-    .slot > * { position: relative; }
   `;
 
-  const EDITOR_STYLE = `
+  const EDITOR_BASE_STYLE = `
     :host { display: flex; flex-direction: column; gap: 24px; }
     ha-form { display: block; }
     ha-form[hidden] { display: none; }
     .content { display: flex; flex-direction: column; gap: 24px; padding: 12px; }
     ha-expansion-panel { --expansion-panel-content-padding: 0; --ha-card-border-radius: var(--ha-border-radius-md); }
     ha-icon { color: var(--secondary-text-color); }
-    .setup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-    .setup p, .setup ul { margin: 0; line-height: 20px; }
-    .setup ul { padding-inline-start: 20px; }
-    .setup a { color: var(--primary-color); line-height: 20px; }
-    .setup .error { color: var(--error-color); }
   `;
-
 
   // On a phone always the full height, like Home Assistant's own details.
   const DIALOG_STYLE = `
@@ -228,8 +213,9 @@
     ha-more-info-history-and-logbook { padding: 8px 0 24px; }
   `;
 
-  // ================================================================ shared: controls
+  // ================================================================ controls of the pop-up
 
+  // A control shows the chosen value until the device has reported it, for a few seconds at most.
   class Control {
     constructor(onChange) {
       this.onChange = onChange;
@@ -258,20 +244,6 @@
       this.node.label = v.name;
       this.node.ariaLabel = v.name;
       this.show(this.value, v);
-    }
-  }
-
-  // A number between a minus and a plus, as for the target temperature of a heater.
-  class Stepper extends Control {
-    constructor(onChange) {
-      super(onChange);
-      this.node = el('ha-control-number-buttons');
-      this.node.addEventListener('value-changed', (ev) => { if (Number.isFinite(ev.detail.value)) this.choose(Number(ev.detail.value.toFixed(4)), 700); });
-      this.root.append(this.node);
-    }
-
-    show(value, { min, max, step, unit, digits, hass }) {
-      Object.assign(this.node, { min, max, step, unit, value, locale: hass.locale, formatOptions: { minimumFractionDigits: digits, maximumFractionDigits: digits } });
     }
   }
 
@@ -354,7 +326,31 @@
     hide() { if (this.root.matches(':popover-open')) this.root.hidePopover(); }
   }
 
-  // ================================================================ shared: one row
+  // One of Home Assistant's own features, next to the name of a row.
+  class Native {
+    constructor(feature, cls = 'control native') { this.root = el('hui-card-features', cls, { position: 'inline', features: [feature] }); }
+
+    update({ hass, id }) {
+      this.root.hass = hass;
+      if (!this.root.context || this.root.context.entity_id !== id) this.root.context = { entity_id: id };
+    }
+  }
+
+  // A number between a minus and a plus, as for the target temperature of a heater.
+  class Stepper extends Control {
+    constructor(onChange) {
+      super(onChange);
+      this.node = el('ha-control-number-buttons');
+      this.node.addEventListener('value-changed', (ev) => { if (Number.isFinite(ev.detail.value)) this.choose(Number(ev.detail.value.toFixed(4)), 700); });
+      this.root.append(this.node);
+    }
+
+    show(value, { min, max, step, unit, digits, hass }) {
+      Object.assign(this.node, { min, max, step, unit, value, locale: hass.locale, formatOptions: { minimumFractionDigits: digits, maximumFractionDigits: digits } });
+    }
+  }
+
+  // ================================================================ one row
 
   // Icon, name with state, and controls. The elements stay in place and only their values change, so an update never
   // interrupts a finger on a slider. Without an icon it is a line of a page with settings.
@@ -395,8 +391,17 @@
       if (arrow) this.root.append(el('ha-icon', 'arrow', { icon: 'mdi:chevron-right' }));
     }
 
+    // A text in place of the state for now, such as the value under a finger. Without one, the state is back.
+    say(text) {
+      this.said = text;
+      if (text !== undefined) this.state.textContent = text;
+      else if (this.last) this._showState(this.last);
+    }
+
     // Several parts. A part that is no text is for Home Assistant's own state display, which also keeps times up to date.
-    _showState(parts, entity, hass) {
+    _showState({ state, entity, hass }) {
+      const parts = [state].flat().filter(Boolean);
+      this.state.hidden = !parts.length;
       const old = [...this.state.children];
       this.state.replaceChildren(...parts.flatMap((part, i) => {
         const node = typeof part === 'string' ? part
@@ -406,12 +411,11 @@
     }
 
     update(v) {
+      this.last = v;
       this.root.hidden = !!v.hidden;
       this.root.style.setProperty('--color', v.color);
       this.name.textContent = v.name;
-      const parts = [v.state].flat().filter(Boolean);
-      this.state.hidden = !parts.length;
-      this._showState(parts, v.entity, v.hass);
+      if (this.said === undefined) this._showState(v);
       if (this.icon) {
         this.symbol.icon = v.icon;
         this.symbol.stateObj = v.entity;
@@ -433,10 +437,17 @@
     }
   }
 
-  // ================================================================ shared: the pop-up
+  // ================================================================ the pop-up
+
+  // What changes while a pop-up is open: the contexts it subscribes to, and what of Home Assistant's data each one is.
+  // https://developers.home-assistant.io/docs/frontend/data#available-contexts
+  const LIVE = { states: (states) => ({ states }), entities: (entities) => ({ entities }), devices: (devices) => ({ devices }),
+    hassFormatters: (all) => all, hassInternationalization: (all) => all };
 
   // Opened through Home Assistant's dialog manager. Its pages are views inside the same dialog, with an arrow back.
-  // The tile has "data" and calls "onData" with every change of it.
+  // It takes from the tile only how to read the device: read(hass). It gets the news itself, because the dashboard can
+  // replace or hide the tile while the pop-up is open, for example after a lost connection. A card gives the first page (_mainPage) and those
+  // that can be opened alone (_pages: name -> [page, title], or nothing if this device does not have it).
   class PagesDialog extends HTMLElement {
     constructor() {
       super();
@@ -445,7 +456,12 @@
     }
 
     connectedCallback() {
-      if (this._dialog || !this.params) return;
+      if (!this.params) return;
+      if (!this._dialog) this._build();
+      this._subscribe();
+    }
+
+    _build() {
       const { tile } = this.params;
       this._views = [];
       this._dialog = el('ha-adaptive-dialog', '', { width: 'medium' });
@@ -455,14 +471,41 @@
         this.remove();
       });
       this.attachShadow({ mode: 'open' }).append(el('style', '', { textContent: STYLE + DIALOG_STYLE }), this._dialog);
-      tile.onData = (d) => this._update(d);
-      this._d = tile.data;
+      this._hass = tile.hass;
+      this._d = tile.read(this._hass);
       this._start();
       this._dialog.open = true;
     }
 
+    _subscribe() {
+      this._stops = new Set();
+      for (const [context, read] of Object.entries(LIVE)) {
+        const event = new Event('context-request', { bubbles: true, composed: true, cancelable: true });
+        event.context = context;
+        event.subscribe = true;
+        event.callback = (value, stop) => {
+          if (stop) this._stops.add(stop);
+          if (!value) return;
+          const old = this._hass;
+          this._hass = { ...old, ...read(value) };
+          if (!isSame(old, this._hass, this._d)) this.refresh();
+        };
+        this.dispatchEvent(event);
+      }
+    }
+
+    refresh() {
+      const d = this.params.tile.read(this._hass);
+      if (!d.error) this._update(d);
+    }
+
+    _start() {
+      const [open, title] = this._pages(this._d)[this.params.page] || [this._mainPage];
+      this._openPage(open.call(this, this._d), () => title || this._d.name);
+    }
+
     disconnectedCallback() {
-      if (this.params) this.params.tile.onData = undefined;
+      for (const stop of this._stops || []) stop();
       this._closed();
     }
 
@@ -481,6 +524,18 @@
 
     _line(id, control, read) {
       return this._row({ plain: true, control, onInfo: { tap: () => this._openDetails(id) } }, read);
+    }
+
+    // "more" is what else the line shows, such as a color.
+    _switchLine(id, iconOn, iconOff, name, more) {
+      return this._line(id, new Switch((on) => this._call(id.split('.')[0], on ? 'turn_on' : 'turn_off', { entity_id: id }), iconOn, iconOff),
+        ({ hass: { states } }) => ({ name, ...more, control: { value: isOn(states[id]), gone: isGone(states[id]) } }));
+    }
+
+    // One row for each problem that can come up while the pop-up is open.
+    _problemRows(most) {
+      return Array.from({ length: most }, (_, i) => this._row({ onInfo: { tap: () => this._openDetails(this._d.problems[i].st.entity_id) } },
+        (d) => { const p = d.problems[i]; return p ? { name: p.name, state: p.state, icon: p.icon, color: problemColor(p) } : { name: '', hidden: true }; }));
     }
 
     // -------------------------------------------------------------- views
@@ -506,11 +561,14 @@
       this._push({ title, nodes: [root], update: (d) => { for (const row of list) if (row.update) row.update(d); } });
     }
 
+    // One of the device's entities, without the name of the device.
+    _nameOf(st) { return this._d.hass.formatEntityName(st, { type: 'entity' }) || this._d.name; }
+
     // Something of Home Assistant about one entity, with buttons at the top right.
     _openEntity(tag, entityId, buttons = []) {
       const { hass } = this._d;
       const content = el(tag, '', { hass, entityId });
-      const name = hass.formatEntityName(hass.states[entityId], { type: 'entity' }) || this._d.name;
+      const name = this._nameOf(hass.states[entityId]);
       this._push({ title: () => name, details: true, nodes: [content, ...buttons], update: (d) => { content.hass = d.hass; } });
       return content;
     }
@@ -563,7 +621,10 @@
       for (const view of this._views) view.update(d);
     }
 
-    _call(domain, service, data) { this.params.tile.call(domain, service, data); }
+    _call(domain, service, data) {
+      this.dispatchEvent(new CustomEvent('haptic', { detail: 'light', bubbles: true, composed: true }));
+      this._hass.callService(domain, service, data);
+    }
 
     _closed() {
       if (this._told) return;
@@ -582,10 +643,218 @@
     get updateComplete() { return Promise.resolve(true); }
   }
 
-  // ================================================================ shared: the editor
+  // ================================================================ a tile with features
+
+  const POSITIONS = ['bottom', 'inline'];
+
+  // Places, sizes and actions as on Home Assistant's own tile. A card says which features it has without a choice
+  // (featuresOf) and how to build itself anew (_rebuild).
+  const WithFeatures = (Base) => class extends Base {
+    _checkFeatures({ features, features_position: position }) {
+      if (features && !Array.isArray(features)) throw new Error('Set features to a list');
+      if (position && !POSITIONS.includes(position)) throw new Error(`Set features_position to ${POSITIONS.join(' or ')}`);
+    }
+
+    // Set by the dashboard: "grid" in a section, where a card has a fixed number of rows.
+    set layout(layout) {
+      if (layout === this._place) return;
+      this._place = layout;
+      this._rebuild();
+    }
+
+    get layout() { return this._place; }
+
+    // Inline puts the first feature next to the name and the others below, in two columns.
+    get _layout() {
+      const { features, position } = featuresOf(this._config || {});
+      const shown = features.filter((feature) => this._isUseful(feature));
+      if (position !== 'inline') return { inline: [], below: shown, columns: 1 };
+      const below = shown.slice(1);
+      return { inline: shown.slice(0, 1), below, columns: clamp(below.length, 1, 2) };
+    }
+
+    _isUseful() { return true; }
+
+    getCardSize() { return 1 + Math.ceil(this._layout.below.length / this._layout.columns); }
+
+    // Half the width like Home Assistant's own tile, unless a feature is next to the name.
+    getGridOptions() {
+      const rows = this.getCardSize();
+      return { columns: this._layout.inline.length ? 12 : 6, rows, min_columns: 6, min_rows: rows };
+    }
+
+    // What a tap, a hold and a double tap do, on the tile or on its icon ("icon_"). Home Assistant runs the actions.
+    // Undefined if there is nothing to do.
+    _presses(prefix, tap) {
+      const run = (action, ours) => {
+        const config = this._config[`${prefix}${action}_action`];
+        if (!config) return ours;
+        if (config.action === 'none') return undefined;
+        const detail = { config: { entity: this._config.entity, [`${action}_action`]: config }, action };
+        return () => this.dispatchEvent(new CustomEvent('hass-action', { detail, bubbles: true, composed: true }));
+      };
+      return { tap: run('tap', tap), hold: run('hold'), double_tap: run('double_tap') };
+    }
+
+    _arrange(card, row) {
+      card.append(row.root);
+      const { inline, below, columns } = this._layout;
+      card.classList.toggle('two-lines', inline.length > 0 && below.length > 0);
+      card.classList.toggle('fixed', this._place === 'grid' && (this._config.grid_options || {}).rows !== 'auto');
+      this._features = [];
+      this._inline = inline.length ? this._featureList(inline, 'inline') : undefined;
+      if (this._inline) row.root.append(this._inline);
+      if (below.length) card.append(this._featureList(below, 'bottom', columns));
+    }
+
+    // Home Assistant's own list of features, as in its tile.
+    _featureList(features, position, columns = 1) {
+      const list = el('hui-card-features', 'features', { hass: this._hass, context: { entity_id: this._config.entity }, color: this._featureColor, position, columns, features });
+      this._features.push(list);
+      return list;
+    }
+
+    get _featureColor() { return this._config.color; }
+
+    _showDialog(tag, params) {
+      this.dispatchEvent(new CustomEvent('show-dialog', {
+        detail: { dialogTag: tag, dialogImport: () => customElements.whenDefined(tag), dialogParams: { tile: this, ...params } },
+        bubbles: true,
+        composed: true,
+      }));
+    }
+  };
+
+  // Lets any other card or badge on the same page open the pop-up, or one of its pages, with Home Assistant's action for
+  // custom cards, for example: { action: fire-dom-event, dyson_tile: { entity: fan.living_room, page: air_quality } }.
+  // "tiles" are those on the page: they have open(), and _canOpen once they have something to show.
+  function listenForOpening(key, tiles) {
+    window.addEventListener('ll-custom', ({ detail }) => {
+      const { entity, page } = (detail && detail[key]) || {};
+      const tile = entity && [...tiles].find((one) => one._canOpen && one._config.entity === entity);
+      if (tile) tile.open(page);
+    });
+  }
+
+  // ================================================================ the tile
+
+  // Without a choice, the card's DEFAULT_FEATURE is next to the name.
+  const featuresOf = ({ features, features_position }) => (features ? { features, position: features_position || 'bottom' }
+    : { features: [DEFAULT_FEATURE], position: features_position || 'inline' });
+
+  // The pop-up always lists the problems, the tile only if they are wanted.
+  const problemsOnTile = (d, config) => (d.gone || config.show_problems === false ? [] : d.problems);
+
+  // Everything on the page that has a refresh() for news that do not come with "hass".
+  const watchers = new Set();
+
+  // The row with its features. A card gives its data (_read), what depends on them (_look), and says what a tap on the
+  // icon does if it is not the pop-up.
+  class BaseTile extends WithFeatures(HTMLElement) {
+    connectedCallback() { watchers.add(this); }
+
+    disconnectedCallback() { watchers.delete(this); }
+
+    setConfig(config) {
+      const { domain, example } = this.constructor;
+      if (!config || typeof config.entity !== 'string' || !config.entity.startsWith(`${domain}.`)) throw new Error(`Set entity to ${example}`);
+      this._checkFeatures(config);
+      this._config = config;
+      this._rebuild();
+    }
+
+    _rebuild() {
+      this._row = undefined;
+      this.refresh();
+    }
+
+    set hass(hass) {
+      const old = this._hass;
+      this._hass = hass;
+      for (const node of this._features || []) node.hass = hass;
+      if (!isSame(old, hass, this.data)) this.refresh();
+    }
+
+    get hass() { return this._hass; }
+
+    call(domain, service, data) {
+      this.dispatchEvent(new CustomEvent('haptic', { detail: 'light', bubbles: true, composed: true }));
+      this._hass.callService(domain, service, data);
+    }
+
+    _pressIcon() { this.open(); }
+
+    get _canOpen() { return !!this.data && !this.data.error; }
+
+    // Also for the pop-up, even if this tile is no longer on the page.
+    read(hass) { return this._read(hass, this._config); }
+
+    refresh() {
+      if (!this._config || !this._hass) return;
+      const d = this.data = this.read(this._hass);
+      loadControls(this._config.entity, this.constructor.controls);
+      if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+      if (d.error) {
+        const card = el('ha-card');
+        card.append(el('div', 'error', { textContent: d.error }));
+        this._row = undefined;
+        this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), card);
+        return;
+      }
+      if (!this._row) this._build();
+      const look = this._look(d);
+      this._row.update({ hass: this._hass, name: d.name, state: this._config.hide_state ? undefined : stateContent(d, this._config), problems: problemsOnTile(d, this._config), ...look });
+      // For the frame of the card and the features below the row.
+      this._card.style.setProperty('--color', look.color);
+    }
+
+    _build() {
+      this._row = new Row({ onInfo: this._presses('', () => this.open()), onIcon: this._presses('icon_', () => this._pressIcon()) });
+      this._card = el('ha-card');
+      this._arrange(this._card, this._row);
+      this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), this._card);
+    }
+
+    open(page) { this._showDialog(`${this.localName}-dialog`, { config: this._config, page }); }
+  }
+
+  // ================================================================ the editor
+
+  // Folded sections, with the names and icons of Home Assistant's own tile. "flatten" keeps the options on one level.
+  const section = (name, icon, schema, more) => ({ type: 'expandable', name, icon, flatten: true, schema, ...more });
+  const contentSection = (text, without = []) => section('content', 'mdi:text-short', [
+    { name: 'name', selector: { entity_name: {} }, context: { entity: 'entity' } },
+    { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
+    { name: 'color', selector: { ui_color: { default_color: 'state', include_state: true } } },
+    { name: 'hide_state', selector: { boolean: {} } },
+    // Home Assistant's own list of state contents has no room for those of the card.
+    { name: 'state_content', visible: { field: 'hide_state', operator: 'not_eq', value: true },
+      selector: { select: { multiple: true, reorder: true, mode: 'dropdown', options: Object.entries(STATE_CONTENT).map(([value, key]) => ({ value, label: text[key] })) } } },
+    { name: 'show_problems', selector: { boolean: {} } },
+  ].filter(({ name }) => !without.includes(name)));
+  const interactionsSection = () => section('interactions', 'mdi:gesture-tap', [
+    { name: 'tap_action', selector: { ui_action: {} } },
+    { name: 'icon_tap_action', selector: { ui_action: {} } },
+    { name: '', type: 'optional_actions', flatten: true, schema: ['hold_action', 'icon_hold_action', 'double_tap_action', 'icon_double_tap_action']
+      .map((name) => ({ name, selector: { ui_action: { default_action: 'none' } } })) },
+  ]);
+
+  // The labels and helper texts of these sections, with those of the card. Without one, Home Assistant's own is used.
+  const fieldTexts = (text, labels = {}, helpers = {}) => {
+    const label = { entity: text.entity, state_content: text.stateContent, hide_state: text.hideState, show_problems: text.showProblems, ...labels };
+    const helper = { state_content: text.content, show_problems: text.problemsHint, tap_action: text.tap, icon_tap_action: text.tap, ...helpers };
+    return { computeLabel: ({ name }) => label[name], computeHelper: ({ name }) => helper[name] };
+  };
 
   // Forms, with Home Assistant's own list of features as the last section, as in the editor of its tile.
   class TileEditor extends HTMLElement {
+    // Settings that are on unless somebody turns them off, so they only leave something behind while they are off.
+    get _onByDefault() { return ['show_problems']; }
+
+    _shown(config) { return { ...Object.fromEntries(this._onByDefault.map((key) => [key, true])), ...config }; }
+
+    _clean(config) { return Object.fromEntries(Object.entries(config).filter(([key, value]) => !(value && this._onByDefault.includes(key)))); }
+
     setConfig(config) {
       this._config = config;
       this._update();
@@ -651,6 +920,9 @@
       return node;
     }
 
+    // What else belongs into the section with the features.
+    _moreOfFeatures() { return []; }
+
     _build() {
       const sections = this._sections();
       const tile = 'ui.panel.lovelace.editor.card.tile.features_position_options.';
@@ -664,7 +936,7 @@
         })) } } }], ({ features_position }) => this._changeFeatures({ features_position }));
       this._list = this._buildList();
       const content = el('div', 'content');
-      content.append(this._list, this._position);
+      content.append(this._list, this._position, ...this._moreOfFeatures());
       const panel = el('ha-expansion-panel', '', { outlined: true, header: this._hass.localize('ui.panel.lovelace.editor.card.generic.features') });
       panel.append(el('ha-icon', '', { slot: 'leading-icon', icon: 'mdi:list-box' }), content);
       this.attachShadow({ mode: 'open' }).append(el('style', '', { textContent: EDITOR_STYLE }), ...sections, panel);
@@ -688,9 +960,75 @@
       }
       this._list.hass = this._hass;
       if (!this._list.context || this._list.context.entity_id !== this._config.entity) this._list.context = { entity_id: this._config.entity };
-      this._fill();
+      if (this._fill) this._fill();
     }
   }
+
+  const STYLE = `${BASE_STYLE}
+    /* Another card inside the pop-up, without a frame of its own. */
+    .scheduler { margin: 0 -16px; --ha-card-border-width: 0; --ha-card-box-shadow: none; --ha-card-background: transparent; }
+    /* What the schedules plan for today. */
+    .pictures { display: flex; flex-direction: column; gap: 14px; }
+    .pictures:not(:has(> :not(hr, [hidden]))) { display: none; }
+    .pictures h3 { margin: 0 0 8px; }
+    .day { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
+    .day[hidden], .temperatures[hidden], .temperatures [hidden] { display: none; }
+    .blocks { position: relative; height: 32px; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
+    .blocks span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+      font-size: 12px; font-weight: 500; color: var(--primary-text-color); box-shadow: inset -2px 0 var(--ha-dialog-surface-background, var(--card-background-color, #fff)); }
+    .blocks span:last-child { box-shadow: none; }
+    .blocks span.current { color: #fff; }
+    .day i { position: absolute; top: 1px; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--color); }
+    .times { position: relative; height: 16px; }
+    .day .times { top: 7px; margin-bottom: 7px; }
+    .times span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
+    .times span:first-child:not(.free) { transform: none; }
+    .times span:last-child:not(.free) { transform: translateX(-100%); }
+    /* Room and target of the last 24 hours. Sideways movements belong to the graph, up and down still scrolls. */
+    .temperatures { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
+    .plot { position: relative; height: 104px; margin-right: 30px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none; border-radius: 4px; }
+    .plot:focus { outline: none; }
+    .plot:focus-visible { box-shadow: 0 0 0 2px var(--divider-color); }
+    .plot svg { display: block; width: 100%; height: 104px; }
+    .plot path, .plot line { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+    .plot line { stroke: var(--divider-color); }
+    .plot .room { stroke: var(--color); stroke-width: 2.25px; }
+    .plot .target { stroke: var(--secondary-text-color); stroke-width: 1.5px; stroke-dasharray: 1 4; }
+    .plot .heating { fill: var(--color); opacity: .25; }
+    .plot .degrees { position: absolute; left: calc(100% + 6px); transform: translateY(-50%); }
+    .plot .at { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--secondary-text-color); pointer-events: none; }
+    .plot .dot { position: absolute; width: 8px; height: 8px; margin: -6px 0 0 -6px; border: 2px solid var(--card-background-color, #fff); border-radius: 50%; background: var(--color); pointer-events: none; }
+    .temperatures .times { margin: 5px 30px 0 0; }
+    .legend { display: flex; justify-content: center; gap: 16px; margin-top: 4px; font-size: 12px; }
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .legend span::before { content: ''; width: 14px; border-top: 2px solid var(--color); }
+    .legend .target::before { border-top: 2px dotted var(--secondary-text-color); }
+    .legend .heating::before { width: 12px; height: 12px; border: 0; border-radius: 3px; background: var(--color); opacity: .3; }
+    ha-control-number-buttons { --feature-height: 36px; --control-number-buttons-focus-color: var(--color); --control-number-buttons-border-radius: 12px; }
+    .buttons { display: flex; gap: 8px; }
+    .buttons ha-control-button { flex: 1; width: auto; min-width: 0; --control-button-background-opacity: .2; }
+    .buttons ha-control-button.solid { --control-button-background-opacity: 1; }
+    .inside { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--color); --mdc-icon-size: 20px; }
+    .solid .inside { color: #fff; }
+    .buttons ha-control-button[disabled] .inside { color: var(--disabled-text-color); }
+    .hint { margin: 0; font-size: 14px; color: var(--secondary-text-color); }
+    .slots { margin: 0 -8px; font-size: 14px; line-height: 20px; }
+    .slots.off { opacity: .5; }
+    .slot { display: flex; gap: 12px; padding: 8px; border-radius: 12px; position: relative; }
+    .slot b { flex: 1; text-align: end; font-weight: 500; color: var(--color); }
+    .slot.current { font-weight: 500; }
+    .slot.current::before { content: ''; position: absolute; inset: 0; border-radius: 12px; background: var(--color); opacity: .15; }
+    .slot > * { position: relative; }
+  `;
+
+  const EDITOR_STYLE = `${EDITOR_BASE_STYLE}
+    .setup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+    .setup p, .setup ul { margin: 0; line-height: 20px; }
+    .setup ul { padding-inline-start: 20px; }
+    .setup a { color: var(--primary-color); line-height: 20px; }
+    .setup .error { color: var(--error-color); }
+  `;
 
   // ================================================================ heater: data
 
@@ -698,70 +1036,67 @@
 
   // The words Home Assistant has no translation for. Everything else comes from it.
   const TEXT = {
-    en: { mode: 'Mode', boost: 'Boost', stop: 'Stop', left: '{n} left', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', day: 'Last 24 hours', settings: 'Settings', off: 'Off', now: 'now',
+    en: { boost: 'Boost', stop: 'Stop', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', day: 'Last 24 hours', now: 'now',
       paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
-      controls: 'Controls', display: 'Display', device: 'Device', childLock: 'Child lock', windowMode: 'Pause heating now', windowModeHint: 'to air the room', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
+      controls: 'Controls', display: 'Display', childLock: 'Child lock', windowMode: 'Pause heating now', windowModeHint: 'to air the room', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
       offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
-      adapt: { none: 'Not done yet', ready_to_calibrate: 'Needed', calibration_in_progress: 'Running', error: 'Failed', success: 'Done' }, battery: 'Battery', firmware: 'Firmware', upToDate: 'Up to date', update: 'Update available',
+      adapt: { none: 'Not done yet', ready_to_calibrate: 'Needed', calibration_in_progress: 'Running', error: 'Failed', success: 'Done' }, battery: 'Battery',
       changed: 'Target last set', sources: { manual: 'on the heater', schedule: 'by its own schedule', externally: 'by Home Assistant' }, weekly: 'Schedule stored in the heater', weeklyHint: 'Used in Auto mode',
-      popup: 'Pop-up', showProblems: 'Show errors and warnings', problemsHint: 'Badge on the icon, and the message instead of the state. The pop-up always shows them.', showBar: 'Schedule bar', showGraph: 'Temperature graph', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons', stateContent: 'State content', hideState: 'Hide state',
-      content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open', cChanged: 'Last changed', tap: 'Default: opens the pop-up',
+      popup: 'Pop-up', showBar: 'Schedule bar', showGraph: 'Temperature graph', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons',
+      content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open',
       why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
       noBoost: 'This heater has no boost.', admin: 'Only an administrator can set this up.', foreign: 'There already is another script called heater_boost, so nothing was changed.', failed: 'That did not work: {e}' },
-    de: { mode: 'Modus', boost: 'Boost', stop: 'Stopp', left: 'noch {n}', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', day: 'Letzte 24 Stunden', settings: 'Einstellungen', off: 'Aus', now: 'jetzt',
+    de: { boost: 'Boost', stop: 'Stopp', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', day: 'Letzte 24 Stunden', now: 'jetzt',
       paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
-      controls: 'Bedienung', display: 'Display', device: 'Gerät', childLock: 'Kindersicherung', windowMode: 'Heizen jetzt pausieren', windowModeHint: 'zum Lüften', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
+      controls: 'Bedienung', display: 'Display', childLock: 'Kindersicherung', windowMode: 'Heizen jetzt pausieren', windowModeHint: 'zum Lüften', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
       offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
-      adapt: { none: 'Noch nicht erfolgt', ready_to_calibrate: 'Nötig', calibration_in_progress: 'Läuft', error: 'Fehlgeschlagen', success: 'Erledigt' }, battery: 'Batterie', firmware: 'Firmware', upToDate: 'Aktuell', update: 'Update verfügbar',
+      adapt: { none: 'Noch nicht erfolgt', ready_to_calibrate: 'Nötig', calibration_in_progress: 'Läuft', error: 'Fehlgeschlagen', success: 'Erledigt' }, battery: 'Batterie',
       changed: 'Ziel zuletzt gesetzt', sources: { manual: 'am Thermostat', schedule: 'vom eigenen Zeitplan', externally: 'von Home Assistant' }, weekly: 'Zeitplan im Thermostat', weeklyHint: 'Gilt im Modus Auto',
-      popup: 'Pop-up', showProblems: 'Fehler und Warnungen anzeigen', problemsHint: 'Badge am Symbol und die Meldung anstelle des Status. Das Pop-up zeigt sie immer.', showBar: 'Zeitplan-Balken', showGraph: 'Temperaturverlauf', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten', stateContent: 'Statusinhalt', hideState: 'Status ausblenden',
-      content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen', cChanged: 'Zuletzt geändert', tap: 'Standard: öffnet das Pop-up',
+      popup: 'Pop-up', showBar: 'Zeitplan-Balken', showGraph: 'Temperaturverlauf', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten',
+      content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen',
       why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
       noBoost: 'Dieses Thermostat hat keinen Boost.', admin: 'Das kann nur ein Administrator einrichten.', foreign: 'Es gibt schon ein anderes Skript namens heater_boost. Es wurde nichts geändert.', failed: 'Das hat nicht geklappt: {e}' },
-    es: { mode: 'Modo', boost: 'Boost', stop: 'Parar', left: 'queda {n}', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', day: 'Últimas 24 horas', settings: 'Ajustes', off: 'Apagado', now: 'ahora',
+    es: { boost: 'Boost', stop: 'Parar', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', day: 'Últimas 24 horas', now: 'ahora',
       paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
-      controls: 'Controles', display: 'Pantalla', device: 'Dispositivo', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción ahora', windowModeHint: 'para ventilar', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
+      controls: 'Controles', display: 'Pantalla', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción ahora', windowModeHint: 'para ventilar', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
       offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
-      adapt: { none: 'Sin hacer', ready_to_calibrate: 'Necesaria', calibration_in_progress: 'En curso', error: 'Fallida', success: 'Hecha' }, battery: 'Batería', firmware: 'Firmware', upToDate: 'Actualizado', update: 'Actualización disponible',
+      adapt: { none: 'Sin hacer', ready_to_calibrate: 'Necesaria', calibration_in_progress: 'En curso', error: 'Fallida', success: 'Hecha' }, battery: 'Batería',
       changed: 'Último ajuste', sources: { manual: 'en el termostato', schedule: 'por su propio horario', externally: 'por Home Assistant' }, weekly: 'Horario guardado en el termostato', weeklyHint: 'Se usa en modo Auto',
-      popup: 'Ventana emergente', showProblems: 'Mostrar errores y avisos', problemsHint: 'Insignia en el icono y el mensaje en lugar del estado. La ventana emergente los muestra siempre.', showBar: 'Barra del horario', showGraph: 'Gráfico de temperatura', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones', stateContent: 'Contenido del estado', hideState: 'Ocultar estado',
-      content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta', cChanged: 'Último cambio', tap: 'Por defecto: abre la ventana',
+      popup: 'Ventana emergente', showBar: 'Barra del horario', showGraph: 'Gráfico de temperatura', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones',
+      content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta',
       why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
       noBoost: 'Este termostato no tiene boost.', admin: 'Solo un administrador puede configurarlo.', foreign: 'Ya existe otro script llamado heater_boost. No se ha cambiado nada.', failed: 'No ha funcionado: {e}' },
-    fr: { mode: 'Mode', boost: 'Boost', stop: 'Arrêter', left: 'reste {n}', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', day: 'Dernières 24 heures', settings: 'Paramètres', off: 'Éteint', now: 'maintenant',
+    fr: { boost: 'Boost', stop: 'Arrêter', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', day: 'Dernières 24 heures', now: 'maintenant',
       paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
-      controls: 'Commandes', display: 'Écran', device: 'Appareil', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'maintenant, pour aérer', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
+      controls: 'Commandes', display: 'Écran', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'maintenant, pour aérer', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
       offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
-      adapt: { none: 'Pas encore fait', ready_to_calibrate: 'Nécessaire', calibration_in_progress: 'En cours', error: 'Échoué', success: 'Fait' }, battery: 'Batterie', firmware: 'Micrologiciel', upToDate: 'À jour', update: 'Mise à jour disponible',
+      adapt: { none: 'Pas encore fait', ready_to_calibrate: 'Nécessaire', calibration_in_progress: 'En cours', error: 'Échoué', success: 'Fait' }, battery: 'Batterie',
       changed: 'Dernier réglage', sources: { manual: 'sur le thermostat', schedule: 'par son programme', externally: 'par Home Assistant' }, weekly: 'Programme dans le thermostat', weeklyHint: 'Utilisé en mode Auto',
-      popup: 'Fenêtre contextuelle', showProblems: 'Afficher les erreurs et avertissements', problemsHint: 'Badge sur l\'icône et message à la place de l\'état. La fenêtre contextuelle les affiche toujours.', showBar: 'Barre du programme', showGraph: 'Graphique de température', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons', stateContent: 'Contenu de l\'état', hideState: 'Masquer l\'état',
-      content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte', cChanged: 'Dernière modification', tap: 'Par défaut : ouvre la fenêtre',
+      popup: 'Fenêtre contextuelle', showBar: 'Barre du programme', showGraph: 'Graphique de température', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons',
+      content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte',
       why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
       noBoost: 'Ce thermostat n\'a pas de boost.', admin: 'Seul un administrateur peut le configurer.', foreign: 'Un autre script nommé heater_boost existe déjà. Rien n\'a été modifié.', failed: 'Cela n\'a pas fonctionné : {e}' },
-    it: { mode: 'Modalità', boost: 'Boost', stop: 'Ferma', left: 'resta {n}', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', day: 'Ultime 24 ore', settings: 'Impostazioni', off: 'Spento', now: 'ora',
+    it: { boost: 'Boost', stop: 'Ferma', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', day: 'Ultime 24 ore', now: 'ora',
       paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
-      controls: 'Comandi', display: 'Schermo', device: 'Dispositivo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'subito, per arieggiare', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
+      controls: 'Comandi', display: 'Schermo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'subito, per arieggiare', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
       offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
-      adapt: { none: 'Non ancora fatta', ready_to_calibrate: 'Necessaria', calibration_in_progress: 'In corso', error: 'Non riuscita', success: 'Fatta' }, battery: 'Batteria', firmware: 'Firmware', upToDate: 'Aggiornato', update: 'Aggiornamento disponibile',
+      adapt: { none: 'Non ancora fatta', ready_to_calibrate: 'Necessaria', calibration_in_progress: 'In corso', error: 'Non riuscita', success: 'Fatta' }, battery: 'Batteria',
       changed: 'Ultima impostazione', sources: { manual: 'sul termostato', schedule: 'dal suo programma', externally: 'da Home Assistant' }, weekly: 'Programma nel termostato', weeklyHint: 'Usato in modalità Auto',
-      popup: 'Finestra popup', showProblems: 'Mostra errori e avvisi', problemsHint: 'Badge sull\'icona e messaggio al posto dello stato. La finestra popup li mostra sempre.', showBar: 'Barra del programma', showGraph: 'Grafico della temperatura', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti', stateContent: 'Contenuto dello stato', hideState: 'Nascondi stato',
-      content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta', cChanged: 'Ultima modifica', tap: 'Predefinito: apre la finestra',
+      popup: 'Finestra popup', showBar: 'Barra del programma', showGraph: 'Grafico della temperatura', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti',
+      content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta',
       why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
       noBoost: 'Questo termostato non ha il boost.', admin: 'Solo un amministratore può configurarlo.', foreign: 'Esiste già un altro script chiamato heater_boost. Non è stato modificato nulla.', failed: 'Non ha funzionato: {e}' },
-    nl: { mode: 'Modus', boost: 'Boost', stop: 'Stop', left: 'nog {n}', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', day: 'Laatste 24 uur', settings: 'Instellingen', off: 'Uit', now: 'nu',
+    nl: { boost: 'Boost', stop: 'Stop', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', day: 'Laatste 24 uur', now: 'nu',
       paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
-      controls: 'Bediening', display: 'Scherm', device: 'Apparaat', childLock: 'Kinderslot', windowMode: 'Verwarmen nu pauzeren', windowModeHint: 'om te luchten', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
+      controls: 'Bediening', display: 'Scherm', childLock: 'Kinderslot', windowMode: 'Verwarmen nu pauzeren', windowModeHint: 'om te luchten', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
       offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
-      adapt: { none: 'Nog niet gedaan', ready_to_calibrate: 'Nodig', calibration_in_progress: 'Bezig', error: 'Mislukt', success: 'Klaar' }, battery: 'Batterij', firmware: 'Firmware', upToDate: 'Bijgewerkt', update: 'Update beschikbaar',
+      adapt: { none: 'Nog niet gedaan', ready_to_calibrate: 'Nodig', calibration_in_progress: 'Bezig', error: 'Mislukt', success: 'Klaar' }, battery: 'Batterij',
       changed: 'Doel laatst ingesteld', sources: { manual: 'op de thermostaat', schedule: 'door eigen schema', externally: 'door Home Assistant' }, weekly: 'Schema in de thermostaat', weeklyHint: 'Gebruikt in de modus Auto',
-      popup: 'Pop-up', showProblems: 'Fouten en waarschuwingen tonen', problemsHint: 'Badge op het pictogram en de melding in plaats van de status. De pop-up toont ze altijd.', showBar: 'Schemabalk', showGraph: 'Temperatuurgrafiek', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen', stateContent: 'Statusinhoud', hideState: 'Status verbergen',
-      content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open', cChanged: 'Laatst gewijzigd', tap: 'Standaard: opent de pop-up',
+      popup: 'Pop-up', showBar: 'Schemabalk', showGraph: 'Temperatuurgrafiek', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen',
+      content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open',
       why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', howBoost: 'Zo werkt de boost', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
       noBoost: 'Deze thermostaat heeft geen boost.', admin: 'Alleen een beheerder kan dit instellen.', foreign: 'Er is al een ander script met de naam heater_boost. Er is niets gewijzigd.', failed: 'Dat is niet gelukt: {e}' },
   };
-  const textFor = (language) => TEXT[(language || 'en').split('-')[0]] || TEXT.en;
-  // Home Assistant sets the language of the page before it opens an editor.
-  const editorText = () => textFor(document.documentElement.lang);
 
   // ---------------------------------------------------------------- boost
 
@@ -867,7 +1202,6 @@
   };
 
   // The unique IDs are not part of what every card gets, so they are asked for once per device.
-  const watchers = new Set();
   const known = new Map();
   function functionsOf(hass, entity) {
     const { device_id: device } = hass.entities[entity] || {};
@@ -1000,21 +1334,14 @@
       active: hot || !!(boost && boost.active),
       // A schedule in the heater that nobody has filled in is of no use, and neither is the mode for it.
       modes: (climate.attributes.hvac_modes || []).filter((mode) => mode !== 'auto' || !weekly.length || climate.state === 'auto' || weekly.some((st) => isKnown(st) && st.state)),
-      name: typeof config.name === 'string' ? config.name : config.name ? hass.formatEntityName(climate, config.name) : climate.attributes.friendly_name || entity,
+      name: nameFor(hass, climate, config),
       ids: [entity, ...Object.values(functions), timerOf(entity), `script.${SCRIPT}`, ...windows.ids, ...schedules.list.map((s) => s.id)],
     };
   }
 
-  // Only the states of this heater matter, of all that change in a home.
-  const isSame = (old, hass, d) => !!old && !!d && !!d.ids && old.entities === hass.entities && old.localize === hass.localize && old.locale === hass.locale
-    && old.formatEntityState === hass.formatEntityState && !d.ids.some((id) => old.states[id] !== hass.states[id]);
-
   // What the tile can say below its name. Anything else, such as an attribute, is left to Home Assistant.
   const STATE_CONTENT = { hvac_action: 'cAction', current_temperature: 'cRoom', temperature: 'cTarget', next_change: 'cNext', valve: 'cValve', last_changed: 'cChanged' };
   const DEFAULT_CONTENT = ['hvac_action', 'current_temperature'];
-
-  // The pop-up always lists the problems, the tile only if they are wanted.
-  const problemsOnTile = (d, config) => (config.show_problems === false ? [] : d.problems);
 
   function stateContent(d, config) {
     const { text, boost } = d;
@@ -1105,16 +1432,6 @@
           :not(.solid) > .inside { color: var(--primary-text-color); }` }), this._control.root);
       }
       this._control.update({ d, config: this._config });
-    }
-  }
-
-  // One of Home Assistant's own features, next to the name of a row.
-  class Native {
-    constructor(feature) { this.root = el('hui-card-features', 'control native', { position: 'inline', features: [feature] }); }
-
-    update({ hass, id }) {
-      this.root.hass = hass;
-      if (!this.root.context || this.root.context.entity_id !== id) this.root.context = { entity_id: id };
     }
   }
 
@@ -1375,30 +1692,31 @@
   class HeaterDialog extends PagesDialog {
     connectedCallback() {
       super.connectedCallback();
-      // The pictures move on with the time.
-      this._clock = setInterval(() => this._update(this._d), 60000);
+      watchers.add(this);
+      // The pictures move on with the time, and so do the minutes that are left of a boost.
+      this._clocks = [setInterval(() => this.refresh(), 60000), setInterval(() => { if (this._d.boost && this._d.boost.left) this.refresh(); }, 10000)];
     }
 
     disconnectedCallback() {
-      clearInterval(this._clock);
+      this._clocks.forEach(clearInterval);
+      watchers.delete(this);
       super.disconnectedCallback();
     }
 
-    _start() {
-      const { settings, schedule } = this._d.text;
-      const pages = { settings: this._d.settings && [this._settingsPage, settings], schedule: this._d.schedules.list.length && [this._schedulePage, schedule] };
-      const [open, title] = pages[this.params.page] || [this._mainPage];
-      this._openPage(open.call(this, this._d), () => title || this._d.name);
+    // Home Assistant runs the action and asks first, if the action says so.
+    _act(action) {
+      this.dispatchEvent(new CustomEvent('hass-action', { detail: { config: { entity: this.params.config.entity, tap_action: action }, action: 'tap' }, bubbles: true, composed: true }));
+    }
+
+    _pages({ text, settings, schedules }) {
+      return { settings: settings && [this._settingsPage, text.settings], schedule: schedules.list.length && [this._schedulePage, text.schedule] };
     }
 
     _mainPage(d) {
       const { text } = d;
       const id = d.climate.entity_id;
       const has = (flag) => ((d.climate.attributes.supported_features || 0) & flag) !== 0;
-      // One row for each problem that can come up while the pop-up is open.
-      const problems = Array.from({ length: 4 }, (_, i) => this._row({ onInfo: { tap: () => this._openDetails(this._d.problems[i].st.entity_id) } },
-        (now) => { const p = now.problems[i]; return p ? { name: p.name, state: p.state, icon: p.icon, color: problemColor(p) } : { name: '', hidden: true }; }));
-      const list = [...problems];
+      const list = this._problemRows(4);
       list.push(this._row({ control: has(1) ? new Native({ type: 'target-temperature' }) : undefined, onInfo: { tap: () => this._openDetails(id) } }, (now) => ({
         name: text.target, icon: now.on || now.gone ? 'mdi:radiator' : 'mdi:radiator-off', color: now.active ? now.color : OFF,
         state: now.gone ? now.stateText : [isOn(now.pause) ? text.paused : now.on ? now.actionText : now.stateText, now.roomText], control: { id } })));
@@ -1478,7 +1796,7 @@
       const { text } = d;
       const list = [];
       const section = (title, rows) => { const found = rows.filter(Boolean); if (found.length) list.push(this._title(title), ...found); };
-      const onOff = (key, on, off, name, hint) => d.get(key) && this._switchLine(key, on, off, name, hint);
+      const onOff = (key, on, off, name, hint) => d.get(key) && this._switchLine(d.get(key).entity_id, on, off, name, { state: hint });
       const number = (key, name, step) => d.get(key) && this._numberLine(key, name, step);
       const option = (key) => (value_) => this._call('select', 'select_option', { entity_id: d.get(key).entity_id, option: value_ });
       const UPSIDE_DOWN = 'rotated_by_180_degrees';
@@ -1528,7 +1846,7 @@
     _calibrationLine() {
       const { text } = this._d;
       const button = this._d.get('valve_adapt_process');
-      const node = el('ha-control-button', '', { label: text.calibrate, onclick: () => this.params.tile.act({
+      const node = el('ha-control-button', '', { label: text.calibrate, onclick: () => this._act({
         action: 'perform-action', perform_action: 'button.press', target: { entity_id: button.entity_id }, confirmation: { text: text.calibrateAsk } }) });
       node.append(el('span', 'inside', { textContent: text.calibrate }));
       const root = el('div', 'control buttons');
@@ -1551,12 +1869,6 @@
       return { lines: true, rows: list };
     }
 
-    _switchLine(key, iconOn, iconOff, name, hint) {
-      const id = this._d.get(key).entity_id;
-      return this._line(id, new Switch((on) => this._call('switch', on ? 'turn_on' : 'turn_off', { entity_id: id }), iconOn, iconOff),
-        (d) => ({ name, state: hint, control: { value: isOn(d.get(key)), gone: isGone(d.get(key)) } }));
-    }
-
     // Coarser steps than the heater allows, to get there with a few taps. The details have the fine ones.
     _numberLine(key, name, step) {
       const id = this._d.get(key).entity_id;
@@ -1570,24 +1882,17 @@
 
   // ================================================================ heater: the tile
 
-  const POSITIONS = ['bottom', 'inline'];
   const BOOST_FEATURE = 'custom:heater-tile-boost';
   // Those of Home Assistant that fit a heater. Our own comes first.
   const FEATURES = ['target-temperature', 'climate-hvac-modes', 'climate-preset-modes', 'trend-graph'];
-  const featuresOf = ({ features, features_position }) => (features ? { features, position: features_position || 'bottom' }
-    : { features: [{ type: 'target-temperature' }], position: features_position || 'inline' });
+  const DEFAULT_FEATURE = { type: 'target-temperature' };
 
-  class HeaterTile extends HTMLElement {
-    connectedCallback() {
-      watchers.add(this);
-      // For the minutes that are left.
-      this._clock = setInterval(() => { if (this.data && this.data.boost && this.data.boost.left) this.refresh(); }, 10000);
-    }
+  class HeaterTile extends BaseTile {
+    static domain = 'climate';
 
-    disconnectedCallback() {
-      watchers.delete(this);
-      clearInterval(this._clock);
-    }
+    static example = 'a heater, for example climate.bedroom';
+
+    static controls = ['target-temperature', 'climate-hvac-modes', 'toggle', 'select-options', 'numeric-input', 'trend-graph'];
 
     static getConfigElement() { return el('heater-tile-editor'); }
 
@@ -1596,85 +1901,32 @@
       return { entity: found.length ? found[0].entity_id : '' };
     }
 
-    setConfig(config) {
-      if (!config || typeof config.entity !== 'string' || !config.entity.startsWith('climate.')) throw new Error('Set entity to a heater, for example climate.bedroom');
-      const { features, features_position: position } = config;
-      if (features && !Array.isArray(features)) throw new Error('Set features to a list');
-      if (position && !POSITIONS.includes(position)) throw new Error(`Set features_position to ${POSITIONS.join(' or ')}`);
-      this._config = config;
-      this._row = undefined;
-      this.refresh();
+    connectedCallback() {
+      super.connectedCallback();
+      // For the minutes that are left.
+      this._clock = setInterval(() => { if (this.data && this.data.boost && this.data.boost.left) this.refresh(); }, 10000);
     }
 
-    set hass(hass) {
-      const old = this._hass;
-      this._hass = hass;
-      for (const node of this._features || []) node.hass = hass;
-      if (!isSame(old, hass, this.data)) this.refresh();
+    disconnectedCallback() {
+      super.disconnectedCallback();
+      clearInterval(this._clock);
     }
 
-    get hass() { return this._hass; }
+    _read(hass, config) { return readHeater(hass, config); }
 
-    // Set by the dashboard: "grid" in a section, where a card has a fixed number of rows.
-    set layout(layout) {
-      if (layout === this._place) return;
-      this._place = layout;
-      this._row = undefined;
-      this.refresh();
-    }
-
-    get layout() { return this._place; }
-
-    // As on Home Assistant's own tile: inline puts the first feature next to the name and the others below, in two columns.
-    get _layout() {
-      const { features, position } = featuresOf(this._config || {});
-      if (position !== 'inline') return { inline: [], below: features, columns: 1 };
-      const below = features.slice(1);
-      return { inline: features.slice(0, 1), below, columns: clamp(below.length, 1, 2) };
-    }
-
-    getCardSize() { return 1 + Math.ceil(this._layout.below.length / this._layout.columns); }
-
-    getGridOptions() {
-      const size = this.getCardSize();
-      return { columns: this._layout.inline.length ? 12 : 6, rows: size, min_columns: 6, min_rows: size };
-    }
-
-    call(domain, service, data) {
-      this.dispatchEvent(new CustomEvent('haptic', { detail: 'light', bubbles: true, composed: true }));
-      this._hass.callService(domain, service, data);
-    }
-
-    // Home Assistant runs the action and asks first, if the action says so.
-    act(action) {
-      this.dispatchEvent(new CustomEvent('hass-action', { detail: { config: { entity: this._config.entity, tap_action: action }, action: 'tap' }, bubbles: true, composed: true }));
-    }
-
-    refresh() {
-      if (!this._config || !this._hass) return;
-      const d = this.data = readHeater(this._hass, this._config);
-      loadControls(this._config.entity, ['target-temperature', 'climate-hvac-modes', 'toggle', 'select-options', 'numeric-input', 'trend-graph']);
-      if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
-      if (d.error) {
-        const card = el('ha-card');
-        card.append(el('div', 'error', { textContent: d.error }));
-        this._row = undefined;
-        this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), card);
-        return;
-      }
-      if (!this._row) this._build();
+    // Unlike a light, a heater is not switched by its icon, which opens the pop-up as well: nobody would notice a wrong
+    // tap before the room is cold.
+    _look(d) {
       const boosting = !!(d.boost && d.boost.active);
-      const color = d.active ? d.color : OFF;
-      this._row.update({
-        hass: this._hass, entity: d.climate, name: d.name, color,
-        icon: this._config.icon || (boosting ? 'mdi:heat-wave' : d.on || d.gone ? 'mdi:radiator' : 'mdi:radiator-off'),
-        state: this._config.hide_state ? undefined : stateContent(d, this._config),
-        problems: problemsOnTile(d, this._config),
-      });
-      // For the frame of the card and the features below the row.
-      this._card.style.setProperty('--color', color);
-      // While it boosts, the target has no effect, so a button to stop takes its place.
-      // Home Assistant keeps the element of a feature once it is there, so the whole list is replaced.
+      return { entity: d.climate, color: d.active ? d.color : OFF, icon: this._config.icon || (boosting ? 'mdi:heat-wave' : d.on || d.gone ? 'mdi:radiator' : 'mdi:radiator-off') };
+    }
+
+    // While it boosts, the target has no effect, so a button to stop takes its place.
+    // Home Assistant keeps the element of a feature once it is there, so the whole list is replaced.
+    refresh() {
+      super.refresh();
+      if (!this._row) return;
+      const boosting = !!(this.data.boost && this.data.boost.active);
       if (this._swaps && this._boosting !== boosting) {
         const old = this._inline;
         this._inline = this._featureList(boosting ? [{ type: BOOST_FEATURE }] : this._layout.inline, 'inline');
@@ -1682,71 +1934,28 @@
         old.replaceWith(this._inline);
       }
       this._boosting = boosting;
-      if (this.onData) this.onData(d);
     }
 
     _build() {
-      // Home Assistant runs the actions. Undefined if there is nothing to do.
-      const run = (prefix, action, ours) => {
-        const config = this._config[`${prefix}${action}_action`];
-        if (!config) return ours;
-        if (config.action === 'none') return undefined;
-        const detail = { config: { entity: this._config.entity, [`${action}_action`]: config }, action };
-        return () => this.dispatchEvent(new CustomEvent('hass-action', { detail, bubbles: true, composed: true }));
-      };
-      // Unlike a light, a heater is not switched by its icon: nobody would notice a wrong tap before the room is cold.
-      const presses = (prefix) => ({ tap: run(prefix, 'tap', () => this.open()), hold: run(prefix, 'hold'), double_tap: run(prefix, 'double_tap') });
-      this._row = new Row({ onInfo: presses(''), onIcon: presses('icon_') });
-      const card = this._card = el('ha-card');
-      card.append(this._row.root);
-      const { inline, below, columns } = this._layout;
-      card.classList.toggle('two-lines', inline.length > 0 && below.length > 0);
-      card.classList.toggle('fixed', this._place === 'grid' && (this._config.grid_options || {}).rows !== 'auto');
-      this._features = [];
+      super._build();
+      const { inline, below } = this._layout;
       this._boosting = false;
-      this._inline = inline.length ? this._featureList(inline, 'inline') : undefined;
       this._swaps = inline.length > 0 && inline[0].type === 'target-temperature' && !below.some((f) => f.type === BOOST_FEATURE);
-      if (this._inline) this._row.root.append(this._inline);
-      if (below.length) card.append(this._featureList(below, 'bottom', columns));
-      this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), card);
     }
 
-    // Home Assistant's own list of features, as in its tile.
-    _featureList(features, position, columns = 1) {
-      const own = features.map((f) => (f.type === BOOST_FEATURE && this._config.boost_minutes ? { boost_minutes: this._config.boost_minutes, ...f } : f));
-      const list = el('hui-card-features', 'features', { hass: this._hass, context: { entity_id: this._config.entity }, color: this._config.color, position, columns, features: own });
-      this._features.push(list);
-      return list;
-    }
-
-    open(page) {
-      this.dispatchEvent(new CustomEvent('show-dialog', {
-        detail: { dialogTag: 'heater-tile-dialog', dialogImport: () => customElements.whenDefined('heater-tile-dialog'), dialogParams: { tile: this, config: this._config, page } },
-        bubbles: true,
-        composed: true,
-      }));
+    _featureList(features, position, columns) {
+      const { boost_minutes: minutes } = this._config;
+      return super._featureList(features.map((f) => (f.type === BOOST_FEATURE && minutes ? { boost_minutes: minutes, ...f } : f)), position, columns);
     }
   }
 
   // ================================================================ heater: the editor
 
   function configForm(text) {
-    // Folded sections, with the names and icons of Home Assistant's own tile. "flatten" keeps the options on one level.
-    const section = (name, icon, schema) => ({ type: 'expandable', name, icon, flatten: true, schema });
-    const label = (name) => ({ entity: text.entity, windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, temperature_graph: text.showGraph, boost_minutes: text.times, state_content: text.stateContent, hide_state: text.hideState, show_problems: text.showProblems })[name];
     return {
       first: [
         { name: 'entity', required: true, selector: { entity: { filter: { domain: 'climate' } } } },
-        section('content', 'mdi:text-short', [
-          { name: 'name', selector: { entity_name: {} }, context: { entity: 'entity' } },
-          { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
-          { name: 'color', selector: { ui_color: { default_color: 'state', include_state: true } } },
-          { name: 'hide_state', selector: { boolean: {} } },
-          // Home Assistant's own list of state contents has no room for those of the card.
-          { name: 'state_content', visible: { field: 'hide_state', operator: 'not_eq', value: true },
-            selector: { select: { multiple: true, reorder: true, mode: 'dropdown', options: Object.entries(STATE_CONTENT).map(([value, key]) => ({ value, label: text[key] })) } } },
-          { name: 'show_problems', selector: { boolean: {} } },
-        ]),
+        contentSection(text),
         section('popup_section', 'mdi:card-text-outline', [
           { name: 'schedule_bar', selector: { boolean: {} } },
           { name: 'temperature_graph', selector: { boolean: {} } },
@@ -1756,29 +1965,28 @@
         ]),
       ],
       boost: [{ name: 'boost_minutes', selector: { select: { multiple: true, options: [15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: formatMinutes(n, document.documentElement.lang || 'en') })) } } }],
-      last: [
-        section('interactions', 'mdi:gesture-tap', [
-          { name: 'tap_action', selector: { ui_action: {} } },
-          { name: 'icon_tap_action', selector: { ui_action: {} } },
-          { name: '', type: 'optional_actions', flatten: true, schema: ['hold_action', 'icon_hold_action', 'double_tap_action', 'icon_double_tap_action']
-            .map((name) => ({ name, selector: { ui_action: { default_action: 'none' } } })) },
-        ]),
-      ],
-      // Undefined keeps Home Assistant's own, translated label.
-      computeLabel: (field) => label(field.name),
-      computeHelper: (field) => ({ state_content: text.content, show_problems: text.problemsHint, windows: text.windowsHint, schedule_bar: text.barHint, tap_action: text.tap, icon_tap_action: text.tap })[field.name],
+      last: [interactionsSection()],
+      texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, temperature_graph: text.showGraph, boost_minutes: text.times },
+        { windows: text.windowsHint, schedule_bar: text.barHint }),
     };
   }
 
   class HeaterTileEditor extends TileEditor {
+    get _onByDefault() { return [...super._onByDefault, 'schedule_bar', 'temperature_graph']; }
+
+    // Empty lists are the default, too.
+    _clean(config) {
+      const result = super._clean(config);
+      for (const key of ['windows', 'boost_minutes']) if (result[key] && !result[key].length) delete result[key];
+      return result;
+    }
+
     _sections() {
       const text = editorText();
-      const { first, boost, last, computeLabel, computeHelper } = configForm(text);
-      this._labels = { computeLabel, computeHelper };
-      // Empty lists are the default, and so are the switches that are on.
-      const clean = (config) => { const result = { ...config }; for (const key of ['windows', 'boost_minutes']) if (result[key] && !result[key].length) delete result[key]; for (const key of ['show_problems', 'schedule_bar', 'temperature_graph']) if (result[key]) delete result[key]; return result; };
-      this._forms = [this._form(first, (value) => this._change(clean(value)))];
-      this._times = this._form(boost, ({ boost_minutes: minutes }) => this._change(clean({ ...this._config, boost_minutes: [...minutes].map(Number).sort((a, b) => a - b) })));
+      const { first, boost, last, texts: labels } = configForm(text);
+      this._labels = labels;
+      this._forms = [this._form(first, (value) => this._change(this._clean(value)))];
+      this._times = this._form(boost, ({ boost_minutes: minutes }) => this._change(this._clean({ ...this._config, boost_minutes: [...minutes].map(Number).sort((a, b) => a - b) })));
       this._setup = el('div', 'setup');
       const content = el('div', 'content');
       content.append(this._setup, this._times);
@@ -1789,7 +1997,7 @@
     }
 
     _fill() {
-      this._forms[0].data = { show_problems: true, schedule_bar: true, temperature_graph: true, ...this._config };
+      this._forms[0].data = this._shown(this._config);
       this._times.hass = this._hass;
       this._times.data = { boost_minutes: timesOf(this._config).map(String) };
       this._showSetup();
@@ -1870,13 +2078,7 @@
     get name() { return editorText().boost; },
     isSupported: (hass, { entity_id }) => isHeater(hass, entity_id) && !!functionsOf(hass, entity_id).boost_heating,
   });
-  // Lets any other card or badge on the same page open the pop-up, or one of its pages, with Home Assistant's action for
-  // custom cards: { action: fire-dom-event, heater_tile: { entity: climate.bedroom, page: schedule } }.
-  window.addEventListener('ll-custom', ({ detail }) => {
-    const { entity, page } = (detail && detail.heater_tile) || {};
-    const tile = entity && [...watchers].find((one) => one instanceof HeaterTile && one.data && !one.data.error && one.data.climate.entity_id === entity);
-    if (tile) tile.open(page);
-  });
+  listenForOpening('heater_tile', watchers);
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: 'heater-tile',

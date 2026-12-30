@@ -1,7 +1,7 @@
 {
-  "name": "heater-tile-tests",
+  "name": "card-tests",
   "private": true,
   "description": "Tests of the card in a real Home Assistant. The card itself needs none of this.",
-  "scripts": { "test": "for part in controls tile settings editor boost; do RUN=\"node $part.js\" ./run.sh stable || exit 1; done" },
+  "scripts": { "test": "./run.sh" },
   "dependencies": { "playwright": "^1.66.0" }
 }
