@@ -1008,7 +1008,10 @@
           this._hass.callService(domain, service, data);
         });
         this.attachShadow({ mode: 'open' }).append(el('style', '', { textContent: `${STYLE}
-          .control { width: 100%; } .buttons ha-control-button { height: var(--feature-height, 42px); --control-button-border-radius: var(--feature-border-radius, 12px); }` }), this._control.root);
+          .control { width: 100%; } .buttons ha-control-button { height: var(--feature-height, 42px); --control-button-border-radius: var(--feature-border-radius, 12px); }
+          /* On a tile, the times are as neutral as Home Assistant's own buttons: only a running boost has a color. */
+          .buttons ha-control-button:not(.solid) { --control-button-background-color: var(--disabled-color); }
+          :not(.solid) > .inside { color: var(--primary-text-color); }` }), this._control.root);
       }
       this._control.update({ d, config: this._config });
     }
