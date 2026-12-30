@@ -24,6 +24,11 @@
   const numberOf = (st) => (isKnown(st) && Number.isFinite(Number(st.state)) ? Number(st.state) : undefined);
   const OFF = 'var(--state-inactive-color, #9e9e9e)';
   const RED = 'var(--red-color, #f44336)';
+  // An error keeps the device from doing its job. With a warning it still works, but somebody should take care of it.
+  const WARNING = 'var(--warning-color, #ffa600)';
+  const problemColor = (problem) => (problem.warning ? WARNING : RED);
+  // Errors before warnings, otherwise in the given order.
+  const bySeverity = (problems) => problems.sort((a, b) => !!a.warning - !!b.warning);
 
   const put = (text, value) => text.replace(/\{.\}/, value);
 
@@ -96,7 +101,7 @@
     [slot=secondary][hidden], .badge[hidden], .badge [hidden], .row[hidden] { display: none; }
     /* The size and place of the badge on Home Assistant's own tile. */
     .badge span { font-size: 11px; font-weight: 700; line-height: 16px; }
-    .badge { position: absolute; top: -3px; inset-inline-end: -3px; width: 16px; height: 16px; border-radius: 50%; background: ${RED}; color: #fff;
+    .badge { position: absolute; top: -3px; inset-inline-end: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--badge-color, ${RED}); color: #fff;
       display: flex; align-items: center; justify-content: center; --mdc-icon-size: 12px; }
     /* On the tile, sizes count from the outer edge of the card, whatever the width of the theme's border. */
     ha-card { --border: var(--ha-card-border-width, 1px); justify-content: space-between;
@@ -350,11 +355,13 @@
         this.symbol.stateObj = v.entity;
         this.symbol.hass = v.hass;
         this.icon.accessibleLabel = v.iconLabel || v.name;
-        // The number of problems, if there are several.
-        this.badge.hidden = !v.badge;
-        this.mark.hidden = v.badge > 1;
-        this.count.textContent = v.badge > 1 ? v.badge : '';
-        this.mark.icon = v.badgeIcon || 'mdi:exclamation-thick';
+        // The number of problems, if there are several, in the color of the worst one.
+        const problems = v.problems || [];
+        this.badge.hidden = !problems.length;
+        if (problems.length) this.badge.style.setProperty('--badge-color', problemColor(problems[0]));
+        this.mark.hidden = problems.length > 1;
+        this.count.textContent = problems.length > 1 ? problems.length : '';
+        this.mark.icon = (problems.length === 1 && problems[0].icon) || 'mdi:exclamation-thick';
       }
       if (this.control) this.control.update({ name: v.name, hass: v.hass, ...v.control });
       if (v.value !== undefined) {
@@ -894,14 +901,15 @@
     const battery = get('battery');
     const pause = get('window_detection');
 
-    // Most urgent first.
     const problems = [];
     if (!gone) {
       if (isKnown(fault) && fault.state && fault.state !== 'ok') problems.push({ st: fault, icon: 'mdi:alert-circle', name: text.fault, state: fault.state });
-      if (isOn(low)) problems.push({ st: battery || low, icon: 'mdi:battery-alert', name: text.batteries, short: text.batteryLow, state: numberOf(battery) === undefined ? '' : percent(numberOf(battery)) });
+      if (isOn(low)) problems.push({ warning: true, st: battery || low, icon: 'mdi:battery-alert', name: text.batteries, short: text.batteryLow, state: numberOf(battery) === undefined ? '' : percent(numberOf(battery)) });
+      // Without the calibration, the heater does not know how far to open the valve.
       if (adapt && ['ready_to_calibrate', 'error'].includes(adapt.state)) problems.push({ st: adapt, icon: 'mdi:valve', name: text.needsCalibration });
-      if (on && windows.open.length && !isOn(pause)) problems.push({ st: windows.open[0], icon: 'mdi:window-open-variant', name: text.windowHeating, short: text.windowOpen, state: windows.open.map((st) => st.attributes.friendly_name).join(', ') });
+      if (on && windows.open.length && !isOn(pause)) problems.push({ warning: true, st: windows.open[0], icon: 'mdi:window-open-variant', name: text.windowHeating, short: text.windowOpen, state: windows.open.map((st) => st.attributes.friendly_name).join(', ') });
     }
+    bySeverity(problems);
     const actionText = action && action !== 'idle' && action !== 'off' ? hass.formatEntityAttributeValue(climate, 'hvac_action') : undefined;
     const roomText = Number.isFinite(room) ? temperature(hass, language, room) : undefined;
     const hot = on && (action ? ['heating', 'preheating'].includes(action) : climate.state === 'heat');
@@ -1045,7 +1053,7 @@
       const has = (flag) => ((d.climate.attributes.supported_features || 0) & flag) !== 0;
       // One row for each problem that can come up while the pop-up is open.
       const problems = Array.from({ length: 4 }, (_, i) => this._row({ onInfo: { tap: () => this._openDetails(this._d.problems[i].st.entity_id) } },
-        (now) => { const p = now.problems[i]; return p ? { name: p.name, state: p.state, icon: p.icon, color: RED } : { name: '', hidden: true }; }));
+        (now) => { const p = now.problems[i]; return p ? { name: p.name, state: p.state, icon: p.icon, color: problemColor(p) } : { name: '', hidden: true }; }));
       const list = [...problems];
       list.push(this._row({ control: has(1) ? new Native({ type: 'target-temperature' }) : undefined, onInfo: { tap: () => this._openDetails(id) } }, (now) => ({
         name: text.target, icon: now.on || now.gone ? 'mdi:radiator' : 'mdi:radiator-off', color: now.active ? now.color : OFF,
@@ -1294,7 +1302,7 @@
         hass: this._hass, entity: d.climate, name: d.name, color,
         icon: this._config.icon || (boosting ? 'mdi:heat-wave' : d.on || d.gone ? 'mdi:radiator' : 'mdi:radiator-off'),
         state: this._config.hide_state ? undefined : stateContent(d, this._config),
-        badge: d.problems.length, badgeIcon: d.problems.length === 1 ? d.problems[0].icon : undefined,
+        problems: d.problems,
       });
       // For the frame of the card and the features below the row.
       this._card.style.setProperty('--color', color);
