@@ -13,6 +13,10 @@ const climate = (name) => `climate.heater_${name}`;
 const DASHBOARD = { views: [
   view('tiles', HEATERS.map((name) => card({ entity: climate(name) }))),
   ...HEATERS.map((name) => view(name, [card({ entity: climate(name) })])),
+  // Badges that open the pop-up of the card.
+  { ...view('pill', [card({ entity: climate('bedroom') }), card({ entity: climate('plain') })]), badges: [
+    ['bedroom', 'schedule'], ['bedroom', 'settings'], ['plain', 'schedule'], ['kitchen', 'settings']].map(([name, page]) => (
+    { type: 'entity', entity: climate(name), tap_action: { action: 'fire-dom-event', heater_tile: { entity: climate(name), page } } })) },
   // Next to Home Assistant's own tile, and with other options.
   view('options', [
     card({ entity: climate('kitchen'), name: 'Same' }),
@@ -25,6 +29,10 @@ const DASHBOARD = { views: [
     card({ entity: climate('kitchen'), hide_state: true, tap_action: { action: 'more-info' } }),
   ]),
 ] };
+
+// For the pictures of the readme.
+const DEMO = { views: [view('home', [{ type: 'heading', heading: 'Heating', icon: 'mdi:radiator' },
+  ...['Bedroom', 'Kitchen', 'Bathroom'].map((name) => card({ entity: climate(name.toLowerCase()), name }))])] };
 
 async function request(url, body, token) {
   const form = body instanceof URLSearchParams;
@@ -84,6 +92,8 @@ async function setUp() {
     { type: 'lovelace/resources/create', res_type: 'module', url: '/local/heater-tile.js' },
     { type: 'lovelace/dashboards/create', url_path: 'test-rooms', title: 'Test rooms', mode: 'storage' },
     { type: 'lovelace/config/save', url_path: 'test-rooms', config: DASHBOARD },
+    { type: 'lovelace/dashboards/create', url_path: 'demo-home', title: 'Home', mode: 'storage' },
+    { type: 'lovelace/config/save', url_path: 'demo-home', config: DEMO },
   ]);
   const hassTokens = { ...tokens, hassUrl: URL_, clientId: CLIENT, expires: Date.now() + tokens.expires_in * 1000 };
   writeFileSync(LOGIN, JSON.stringify({
@@ -92,9 +102,16 @@ async function setUp() {
   }));
 }
 
+// The script and the timers for longer boosts, as "Set up boost" creates them.
+async function setUpBoost(names) {
+  const { token } = login();
+  await request('/api/config/script/config/heater_boost', require('./script.js').BOOST(), token);
+  await commands(token, names.map((name) => ({ type: 'timer/create', name: `heater_${name}_boost`, icon: 'mdi:heat-wave', duration: '01:00:00' })));
+}
+
 const login = () => JSON.parse(readFileSync(LOGIN, 'utf8'));
 const call = (domain, service, data = {}) => request(`/api/services/${domain}/${service}`, data, login().token);
 
 const state = (entityId) => request(`/api/states/${entityId}`, undefined, login().token);
 
-module.exports = { URL: URL_, commands, request, setUp, login, call, state };
+module.exports = { URL: URL_, setUpBoost, commands, request, setUp, login, call, state };

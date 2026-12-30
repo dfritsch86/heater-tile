@@ -1,0 +1,51 @@
+name: Test
+
+# Runs the tests in tests/ in a real Home Assistant. The weekly run also shows early whether the
+# next version of Home Assistant breaks something.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 4'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  card:
+    name: Home Assistant ${{ matrix.version }}, ${{ matrix.part }}
+    # A release runs these tests itself, for its tag.
+    if: github.ref_type == 'tag' || !contains(github.event.head_commit.message, ', release ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported version, the current one and the next one.
+        version: ['2026.8', stable, beta]
+        # Side by side, each with its own Home Assistant. Together they are all tests.
+        part: [controls, tile, settings, editor, boost]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright
+        working-directory: tests
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps --no-shell chromium
+      - name: Test
+        # Once more if it fails: a slow computer at GitHub can miss a click.
+        run: |
+          export RUN="node ${{ matrix.part }}.js"
+          tests/run.sh ${{ matrix.version }} || tests/run.sh ${{ matrix.version }}
+      - name: Keep the pictures of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ matrix.version }}-${{ matrix.part }}
+          path: |
+            tests/output/*.png
+            tests/output/home-assistant.log

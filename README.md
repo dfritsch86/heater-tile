@@ -2,14 +2,108 @@
 
 Control a **Bosch Radiator Thermostat II** from one small tile that looks like it belongs to Home Assistant. Set the temperature, start a boost, see when something needs attention, and tap its name for a pop-up with everything else.
 
-## Made for
+**Made for one specific heater:** the Bosch Radiator Thermostat II (model **BTH-RA**), connected through [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BTH-RA.html). Other thermostats and other connections are not supported, see [Requirements](#requirements).
 
-This card is made for one specific device and the way it is connected:
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/demo.gif" width="309" alt="Setting the temperature on the tile, opening the pop-up, starting and stopping a boost, reading the temperatures of the day with a finger, and looking at the schedule and settings">
 
-- **Heater**: the **Bosch Radiator Thermostat II** (model BTH-RA).
-- **Connection**: [Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BTH-RA.html). The card finds the functions of the heater by the names that Zigbee2MQTT gives them, so with another connection, such as ZHA or Bosch's own Smart Home Controller, most of them are missing.
+| Light | Dark |
+| --- | --- |
+| ![The pop-up with target temperature, mode, boost, schedule, and the graph of the last 24 hours](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-light.png) | ![The pop-up in dark mode](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-dark.png) |
 
-Other thermostats are not supported. The card may show their temperature, but it is not made for them or tested with them.
+- Follows your theme, in light and dark mode
+- Boosts for as long as you like, not only the 5 minutes of the heater ([how it works](#how-the-boost-works))
+- Shows today's schedule, and the temperatures of the last 24 hours with the times of heating
+- Tells you when something needs attention, such as an empty battery, an open window or a valve that needs calibration
+- Covers the child lock, the display, the temperature offset, calibration and firmware
+- Set up in the visual editor, no YAML needed
+- Needs no other custom card
+
+## Requirements
+
+- Home Assistant 2026.8 or newer (tested with 2026.12)
+- A **Bosch Radiator Thermostat II** (BTH-RA)
+- **Zigbee2MQTT**, connected to Home Assistant. The card finds the functions of the heater by the names that Zigbee2MQTT gives them. With another connection, such as ZHA or Bosch's own Smart Home Controller, most of them are missing.
+
+Other thermostats may show their temperature and mode, but the card is not made for them or tested with them.
+
+## Installation
+
+[![Open this repository in your Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dfritsch86&repository=heater-tile&category=plugin)
+
+Or by hand: open **Settings > Marketplace**, choose **Add from link** and enter `https://github.com/dfritsch86/heater-tile`. Then install **Heater Tile** and reload the page.
+
+## Usage
+
+Add a card to your dashboard, choose **Heater Tile** and pick your heater. In YAML:
+
+```yaml
+type: custom:heater-tile
+entity: climate.bedroom
+```
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/tiles.png" width="412" alt="Three tiles: a heater that is heating, one with a warning about an open window, and one with a running boost and a button to stop it">
+
+| Option | Description |
+| --- | --- |
+| `entity` | **Required.** The thermostat (climate) entity of your heater |
+| `name` | A text, or a combination of entity, device, area and floor name |
+| `icon` | An icon instead of the radiator |
+| `color` | A color such as `teal` or `#8855ff` (default: that of heating in your theme) |
+| `state_content` | What the tile says below the name, one or a list of: `hvac_action`, `current_temperature`, `temperature` (the target), `next_change` (of the schedule), `valve`, `last_changed`, or an attribute of the thermostat (default: `hvac_action` and `current_temperature`) |
+| `hide_state` | `true` leaves only the name |
+| `show_problems` | `false` leaves errors and warnings to the pop-up: no badge on the icon, and the usual text below the name (default: `true`) |
+| `schedule_bar` | `false` hides the bar with today's schedule in the pop-up (default: `true`) |
+| `temperature_graph` | `false` hides the graph of the last 24 hours in the pop-up (default: `true`) |
+| `windows` | A list of window sensors to watch (default: the window sensors in the same area as the heater) |
+| `boost_minutes` | Up to three times for the boost buttons (default: `[60, 120]`). Needs the [boost to be set up](#how-the-boost-works) |
+| `features` | The controls on the tile: `target-temperature`, `climate-hvac-modes`, `climate-preset-modes`, `trend-graph`, and `custom:heater-tile-boost` for the boost (default: the target temperature next to the name). `[]` for none |
+| `features_position` | `bottom`: all below the name. `inline`: the first one next to the name, the others below. Without `features`, the target temperature is `inline`; with them, the default is `bottom` |
+| `tap_action`, `icon_tap_action` | An [action](https://www.home-assistant.io/dashboards/actions/) for a tap on the name or the icon, instead of the pop-up |
+| `hold_action`, `icon_hold_action` | An action for holding the name or the icon (default: none) |
+| `double_tap_action`, `icon_double_tap_action` | An action for a double tap on the name or the icon (default: none). With it, a single tap reacts a moment later |
+
+The boost buttons are also a feature for Home Assistant's own tile card: choose **Boost** under **Add feature**.
+
+## The pop-up
+
+What you need most comes first. The schedule and the settings have a page each, with an arrow back.
+
+![The pages for schedule, settings and device](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pages.png)
+
+- **Details**: tap the name of a row for Home Assistant's own details of that entity, with its history and settings at the top right.
+- **Last 24 hours**: the room and target temperature, and when the heater was heating. Drag over the graph with a finger or the mouse to read a moment.
+- **Schedule**: only there if a schedule uses this heater, see [Schedules in the pop-up](#schedules-in-the-pop-up).
+- **Pause heating now**, in the settings: pauses the heating while you air the room. It is a switch and not an automation: the heater does not notice open windows by itself. Switch it off again afterwards, or let an automation do both.
+
+### Open it from elsewhere
+
+Any badge or card on the same page can open the pop-up, or one of its pages directly:
+
+```yaml
+type: entity
+entity: climate.bedroom
+tap_action:
+  action: fire-dom-event
+  heater_tile:
+    entity: climate.bedroom
+    page: schedule
+```
+
+`page` is `schedule` or `settings`. Without it, the first page opens. The Heater Tile of that heater must be on the same page of the dashboard.
+
+## How it behaves
+
+- **Icon**: opens the pop-up too. It does not switch the heater off, because nobody would notice a wrong tap before the room is cold.
+- **Problems**: the most urgent one takes the place of the state on the tile, with a badge: **red** for an error (a fault of the heater, or a valve that needs calibration), **orange** for a warning while it still works (a low battery, or a window that is open while the heater is on). If there are several, the badge has their number and the color of the worst one, and the pop-up lists them all at the top.
+- **Windows**: the card only tells you about an open window, it does not stop the heating. Sensors of the type "door" are left out unless you choose them, because the one in a kitchen could belong to the oven.
+- **While a boost runs**, the tile has a button to stop it in place of the target temperature, which has no effect during that time.
+- **Auto mode** is only offered if there is a schedule stored in the heater itself.
+- **Calibration** can only be started when the heater asks for it, or after one that failed. The card asks before it starts.
+- **Languages**: English, Dutch, French, German, Italian and Spanish. Other languages show the texts of the card in English.
+
+The card is built from Home Assistant's own elements: the icon, the name, the buttons, the features and the pop-up. That is why it looks and reacts like the tile card and follows your theme. They are not an official interface for custom cards, so an update of Home Assistant can require an update of this card.
+
+Every change is tested automatically in several versions of Home Assistant, see [tests](https://github.com/dfritsch86/heater-tile/tree/main/tests). The [changelog](https://github.com/dfritsch86/heater-tile/blob/main/CHANGELOG.md) lists what is new. Does something not work? Please [open an issue](https://github.com/dfritsch86/heater-tile/issues).
 
 ## How the boost works
 
@@ -81,4 +175,4 @@ Only schedules of the Scheduler integration are shown, not Home Assistant's own 
 
 ## License
 
-MIT
+MIT. This project is not connected with Bosch.
