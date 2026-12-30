@@ -1,0 +1,7 @@
+{
+  "name": "heater-tile-tests",
+  "private": true,
+  "description": "Tests of the card in a real Home Assistant. The card itself needs none of this.",
+  "scripts": { "test": "./run.sh stable && RUN=\"node tile.js\" ./run.sh stable" },
+  "dependencies": { "playwright": "^1.66.0" }
+}

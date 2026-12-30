@@ -1,0 +1,11 @@
+{
+  "domain": "pretend_heater",
+  "name": "Pretend heaters",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/dfritsch86/heater-tile",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "1.0.0"
+}

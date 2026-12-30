@@ -1,0 +1,12 @@
+# A Home Assistant for the tests only, with the pretend heaters of custom_components/pretend_heater.
+homeassistant:
+  name: Test home
+  country: US
+  unit_system: metric
+  time_zone: Europe/Berlin
+frontend:
+history:
+timer:
+script: !include scripts.yaml
+logger:
+  default: warning
