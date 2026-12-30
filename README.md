@@ -54,6 +54,20 @@ data:
 
 With `stop: true` instead of `minutes`, it ends a running boost.
 
+## Schedules in the pop-up
+
+If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Schedule**, which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
+
+A tap on the row opens a page with:
+
+- **Each schedule of this heater**, with its next change and a switch to turn it on or off.
+- **Its times and temperatures** for the whole day. The part that applies right now is marked.
+- **Edit schedules**, which lists the schedules of this heater. Tap one to open its editor, or add another one. This needs the [Scheduler card](https://github.com/nielsfaber/scheduler-card), because the editor is part of it. Without that card, the row is not there.
+
+The tile can show the next change as well: choose **Next schedule change** under **Content > State content**.
+
+Only schedules of the Scheduler integration are shown, not Home Assistant's own schedule helpers or automations.
+
 ## License
 
 MIT
