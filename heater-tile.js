@@ -704,7 +704,7 @@
   const SAME = "state_attr(boost_timer, 'finishes_at') == ends";
   const BOOST_SCRIPT = {
     alias: 'Heater Boost',
-    icon: 'mdi:fire',
+    icon: 'mdi:heat-wave',
     description: `Boosts a heater for longer than the five minutes it does by itself. It switches the boost on again until the timer of the heater ends. Starting it again only sets a new time. (${MARK}${SCRIPT_VERSION})`,
     mode: 'parallel',
     max: 50,
@@ -765,8 +765,8 @@
       const timer = timerOf(entity);
       if (hass.states[timer]) return;
       // Home Assistant makes the entity ID from the first name.
-      const { id } = await hass.callWS({ type: 'timer/create', name: timer.split('.')[1], icon: 'mdi:fire', duration: '01:00:00' });
-      await hass.callWS({ type: 'timer/update', timer_id: id, name: `${hass.states[entity].attributes.friendly_name} Boost`, icon: 'mdi:fire', duration: '01:00:00' });
+      const { id } = await hass.callWS({ type: 'timer/create', name: timer.split('.')[1], icon: 'mdi:heat-wave', duration: '01:00:00' });
+      await hass.callWS({ type: 'timer/update', timer_id: id, name: `${hass.states[entity].attributes.friendly_name} Boost`, icon: 'mdi:heat-wave', duration: '01:00:00' });
       const area = areaOf(hass, entity);
       if (area) await hass.callWS({ type: 'config/entity_registry/update', entity_id: timer, area_id: area });
     },
@@ -1289,7 +1289,7 @@
       const color = d.active ? d.color : OFF;
       this._row.update({
         hass: this._hass, entity: d.climate, name: d.name, color,
-        icon: this._config.icon || (boosting ? 'mdi:fire' : d.on || d.gone ? 'mdi:radiator' : 'mdi:radiator-off'),
+        icon: this._config.icon || (boosting ? 'mdi:heat-wave' : d.on || d.gone ? 'mdi:radiator' : 'mdi:radiator-off'),
         state: this._config.hide_state ? undefined : stateContent(d, this._config),
         badge: d.problems.length, badgeIcon: d.problems.length === 1 ? d.problems[0].icon : undefined,
       });
