@@ -58,7 +58,7 @@ With `stop: true` instead of `minutes`, it ends a running boost.
 
 If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Schedule**, which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
 
-Below it, a bar shows what the schedules plan for today, from midnight to midnight: the warmer, the stronger the color, and the current part in full color. The bar is only there on days with an active schedule. To leave it out, switch off **Pop-up > Schedule bar** in the card's settings.
+At the bottom of the pop-up, a bar shows what the schedules plan for today, from midnight to midnight: the warmer, the stronger the color, and the current part in full color. The bar is only there on days with an active schedule. To leave it out, switch off **Pop-up > Schedule bar** in the card's settings.
 
 A tap on the row opens a page with:
 

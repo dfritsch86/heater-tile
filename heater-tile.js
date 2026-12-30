@@ -129,7 +129,10 @@
     .control { position: relative; flex: none; width: calc(50% - 4px); }
     .value { position: relative; flex: none; max-width: 60%; font-size: 14px; color: var(--secondary-text-color); pointer-events: none; }
     /* What the schedules plan for today. */
-    .day { margin-bottom: 4px; direction: ltr; cursor: pointer; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
+    .pictures { display: flex; flex-direction: column; gap: 14px; }
+    .pictures:not(:has(> :not(hr, [hidden]))) { display: none; }
+    .pictures h3 { margin: 0 0 8px; }
+    .day { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
     .day[hidden], .temperatures[hidden], .temperatures [hidden] { display: none; }
     .blocks { position: relative; height: 32px; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
     .blocks span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
@@ -143,7 +146,7 @@
     .times span:first-child:not(.free) { transform: none; }
     .times span:last-child:not(.free) { transform: translateX(-100%); }
     /* Room and target of the last 24 hours. Sideways movements belong to the graph, up and down still scrolls. */
-    .temperatures { margin: 2px 0 4px; direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
+    .temperatures { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
     .plot { position: relative; height: 104px; margin-right: 30px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
       -webkit-touch-callout: none; border-radius: 4px; }
     .plot:focus { outline: none; }
@@ -695,7 +698,7 @@
 
   // The words Home Assistant has no translation for. Everything else comes from it.
   const TEXT = {
-    en: { mode: 'Mode', boost: 'Boost', stop: 'Stop', left: '{n} left', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', history: 'History', day: 'Last 24 hours', settings: 'Settings', off: 'Off', now: 'now',
+    en: { mode: 'Mode', boost: 'Boost', stop: 'Stop', left: '{n} left', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', day: 'Last 24 hours', settings: 'Settings', off: 'Off', now: 'now',
       paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
       controls: 'Controls', display: 'Display', device: 'Device', childLock: 'Child lock', windowMode: 'Pause heating', windowModeHint: 'while a window is open', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
       offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
@@ -705,7 +708,7 @@
       content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open', cChanged: 'Last changed', tap: 'Default: opens the pop-up',
       why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
       noBoost: 'This heater has no boost.', admin: 'Only an administrator can set this up.', foreign: 'There already is another script called heater_boost, so nothing was changed.', failed: 'That did not work: {e}' },
-    de: { mode: 'Modus', boost: 'Boost', stop: 'Stopp', left: 'noch {n}', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', history: 'Verlauf', day: 'Letzte 24 Stunden', settings: 'Einstellungen', off: 'Aus', now: 'jetzt',
+    de: { mode: 'Modus', boost: 'Boost', stop: 'Stopp', left: 'noch {n}', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', day: 'Letzte 24 Stunden', settings: 'Einstellungen', off: 'Aus', now: 'jetzt',
       paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
       controls: 'Bedienung', display: 'Display', device: 'Gerät', childLock: 'Kindersicherung', windowMode: 'Heizen pausieren', windowModeHint: 'solange ein Fenster offen ist', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
       offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
@@ -715,7 +718,7 @@
       content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen', cChanged: 'Zuletzt geändert', tap: 'Standard: öffnet das Pop-up',
       why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
       noBoost: 'Dieses Thermostat hat keinen Boost.', admin: 'Das kann nur ein Administrator einrichten.', foreign: 'Es gibt schon ein anderes Skript namens heater_boost. Es wurde nichts geändert.', failed: 'Das hat nicht geklappt: {e}' },
-    es: { mode: 'Modo', boost: 'Boost', stop: 'Parar', left: 'queda {n}', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', history: 'Historial', day: 'Últimas 24 horas', settings: 'Ajustes', off: 'Apagado', now: 'ahora',
+    es: { mode: 'Modo', boost: 'Boost', stop: 'Parar', left: 'queda {n}', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', day: 'Últimas 24 horas', settings: 'Ajustes', off: 'Apagado', now: 'ahora',
       paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
       controls: 'Controles', display: 'Pantalla', device: 'Dispositivo', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción', windowModeHint: 'con una ventana abierta', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
       offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
@@ -725,7 +728,7 @@
       content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta', cChanged: 'Último cambio', tap: 'Por defecto: abre la ventana',
       why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
       noBoost: 'Este termostato no tiene boost.', admin: 'Solo un administrador puede configurarlo.', foreign: 'Ya existe otro script llamado heater_boost. No se ha cambiado nada.', failed: 'No ha funcionado: {e}' },
-    fr: { mode: 'Mode', boost: 'Boost', stop: 'Arrêter', left: 'reste {n}', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', history: 'Historique', day: 'Dernières 24 heures', settings: 'Paramètres', off: 'Éteint', now: 'maintenant',
+    fr: { mode: 'Mode', boost: 'Boost', stop: 'Arrêter', left: 'reste {n}', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', day: 'Dernières 24 heures', settings: 'Paramètres', off: 'Éteint', now: 'maintenant',
       paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
       controls: 'Commandes', display: 'Écran', device: 'Appareil', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'quand une fenêtre est ouverte', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
       offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
@@ -735,7 +738,7 @@
       content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte', cChanged: 'Dernière modification', tap: 'Par défaut : ouvre la fenêtre',
       why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
       noBoost: 'Ce thermostat n\'a pas de boost.', admin: 'Seul un administrateur peut le configurer.', foreign: 'Un autre script nommé heater_boost existe déjà. Rien n\'a été modifié.', failed: 'Cela n\'a pas fonctionné : {e}' },
-    it: { mode: 'Modalità', boost: 'Boost', stop: 'Ferma', left: 'resta {n}', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', history: 'Cronologia', day: 'Ultime 24 ore', settings: 'Impostazioni', off: 'Spento', now: 'ora',
+    it: { mode: 'Modalità', boost: 'Boost', stop: 'Ferma', left: 'resta {n}', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', day: 'Ultime 24 ore', settings: 'Impostazioni', off: 'Spento', now: 'ora',
       paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
       controls: 'Comandi', display: 'Schermo', device: 'Dispositivo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'con una finestra aperta', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
       offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
@@ -745,7 +748,7 @@
       content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta', cChanged: 'Ultima modifica', tap: 'Predefinito: apre la finestra',
       why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
       noBoost: 'Questo termostato non ha il boost.', admin: 'Solo un amministratore può configurarlo.', foreign: 'Esiste già un altro script chiamato heater_boost. Non è stato modificato nulla.', failed: 'Non ha funzionato: {e}' },
-    nl: { mode: 'Modus', boost: 'Boost', stop: 'Stop', left: 'nog {n}', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', history: 'Geschiedenis', day: 'Laatste 24 uur', settings: 'Instellingen', off: 'Uit', now: 'nu',
+    nl: { mode: 'Modus', boost: 'Boost', stop: 'Stop', left: 'nog {n}', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', day: 'Laatste 24 uur', settings: 'Instellingen', off: 'Uit', now: 'nu',
       paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
       controls: 'Bediening', display: 'Scherm', device: 'Apparaat', childLock: 'Kinderslot', windowMode: 'Verwarmen pauzeren', windowModeHint: 'zolang een raam open is', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
       offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
@@ -1127,22 +1130,24 @@
 
   // The temperatures that the active schedules set today, from midnight to midnight.
   class DayBar {
-    constructor(open) {
-      this.root = el('div', 'day', { ariaHidden: 'true', onclick: open });
-      this.blocks = el('div', 'blocks');
+    constructor() {
+      this.root = el('div', 'day');
+      this.title = el('h3');
+      this.blocks = el('div', 'blocks', { ariaHidden: 'true' });
       this.times = el('div', 'times');
       this.now = el('i');
-      const below = el('div');
+      const below = el('div', '', { ariaHidden: 'true' });
       below.style.position = 'relative';
       below.append(this.now, this.times);
-      this.root.append(this.blocks, below);
+      this.root.append(this.title, this.blocks, below);
     }
 
-    update({ hass, language, color, schedules }) {
+    update({ hass, text, language, color, schedules }) {
       const slots = schedules.list.filter((s) => s.on && isToday(hass, s.st)).flatMap((s) => s.slots).filter((s) => Number.isFinite(s.from)).sort((a, b) => a.from - b.from);
       this.root.hidden = !slots.length;
       if (!slots.length) return;
       this.root.style.setProperty('--color', color);
+      this.title.textContent = text.today;
       const DAY_MINUTES = 1440;
       const now = minutesOfDay(hass);
       const degrees = slots.map((s) => s.degrees).filter(Number.isFinite);
@@ -1188,7 +1193,8 @@
       this.plot.append(this.drawing, this.line = el('div', 'at', { hidden: true }), this.dot = el('div', 'dot', { hidden: true }), this.bubble.root);
       this.times = el('div', 'times');
       this.legend = el('div', 'legend');
-      this.root.append(this.plot, this.times, this.legend);
+      this.title = el('h3');
+      this.root.append(this.title, this.plot, this.times, this.legend);
       const follow = (ev) => {
         const { left, width } = this.plot.getBoundingClientRect();
         this._point(Math.floor(((ev.clientX - left) / width) * STEPS));
@@ -1214,6 +1220,7 @@
         this.boosts = [];
         const now = Date.now();
         const heats = !!button || 'hvac_action' in climate.attributes;
+        this.title.textContent = text.day;
         this.plot.ariaLabel = `${text.room}, ${text.target}`;
         this.legend.append(...[['room', text.room], ['target', text.target], heats && ['heating', hass.formatEntityAttributeValue(climate, 'hvac_action', 'heating')]]
           .filter(Boolean).map(([kind, textContent]) => el('span', kind, { textContent })));
@@ -1411,12 +1418,16 @@
       if (d.schedules.list.length) {
         list.push(this._link(text.schedule, (now) => this._schedulePage(now), (now) => ({ name: text.schedule, icon: 'mdi:calendar-clock',
           color: now.schedules.next ? now.color : OFF, state: now.schedules.next ? now.schedules.next.text : text.off })));
-        if (this.params.config.schedule_bar !== false) list.push(new DayBar(() => this._openPage(this._schedulePage(this._d), () => text.schedule)));
       }
-      list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, () => ({ name: text.history, icon: 'mdi:chart-line', state: text.day })));
-      if (this.params.config.temperature_graph !== false && (d.gone || d.roomText)) list.push(new TemperatureGraph());
+      list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, () => ({ name: text.history, icon: 'mdi:chart-line' })));
       if (d.settings) list.push(this._link(text.settings, (now) => this._settingsPage(now), (now) => ({ name: text.settings, icon: 'mdi:cog', color: 'var(--secondary-text-color)',
         state: numberOf(now.battery) === undefined ? undefined : `${text.battery} ${now.percent(numberOf(now.battery))}` })));
+      // Only to look at, so they are apart from the rows that open something.
+      const { schedule_bar: bar, temperature_graph: graph } = this.params.config;
+      const pictures = [bar !== false && new DayBar(), graph !== false && new TemperatureGraph()].filter(Boolean);
+      const root = el('div', 'pictures');
+      root.append(el('hr'), ...pictures.map((picture) => picture.root));
+      list.push({ root, update: (now) => pictures.forEach((picture) => picture.update(now)) });
       return { rows: list };
     }
 
