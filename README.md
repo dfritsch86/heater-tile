@@ -64,6 +64,8 @@ entity: climate.bedroom
 
 The boost buttons are also a feature for Home Assistant's own tile card: choose **Boost** under **Add feature**.
 
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/features.png" width="412" alt="A tile with the target temperature next to the name, and the modes and boost buttons below">
+
 ## The pop-up
 
 What you need most comes first. The schedule and the settings have a page each, with an arrow back.
@@ -72,8 +74,13 @@ What you need most comes first. The schedule and the settings have a page each, 
 
 - **Details**: tap the name of a row for Home Assistant's own details of that entity, with its history and settings at the top right.
 - **Last 24 hours**: the room and target temperature, and when the heater was heating. Drag over the graph with a finger or the mouse to read a moment.
+
+  <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/graph.png" width="388" alt="The graph with room and target temperature, the times of heating, and the values of one moment">
+
 - **Schedule**: only there if a schedule uses this heater, see [Schedules in the pop-up](#schedules-in-the-pop-up).
 - **Pause heating now**, in the settings: pauses the heating while you air the room. It is a switch and not an automation: the heater does not notice open windows by itself. Switch it off again afterwards, or let an automation do both.
+
+  <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pause.png" width="376" alt="The switch Pause heating now, switched on">
 
 ### Open it from elsewhere
 
@@ -95,8 +102,14 @@ tap_action:
 
 - **Icon**: opens the pop-up too. It does not switch the heater off, because nobody would notice a wrong tap before the room is cold.
 - **Problems**: the most urgent one takes the place of the state on the tile, with a badge: **red** for an error (a fault of the heater, or a valve that needs calibration), **orange** for a warning while it still works (a low battery, or a window that is open while the heater is on). If there are several, the badge has their number and the color of the worst one, and the pop-up lists them all at the top.
+
+  <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/problems.png" width="412" alt="A tile with a red badge for a heater fault, and one with an orange badge for a low battery">
+
 - **Windows**: the card only tells you about an open window, it does not stop the heating. Sensors of the type "door" are left out unless you choose them, because the one in a kitchen could belong to the oven.
 - **While a boost runs**, the tile has a button to stop it in place of the target temperature, which has no effect during that time.
+
+  <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/boost-running.png" width="412" alt="A tile with 42 minutes of boost left and a button to stop it">
+
 - **Auto mode** is only offered if there is a schedule stored in the heater itself.
 - **Calibration** can only be started when the heater asks for it, or after one that failed. The card asks before it starts.
 - **Languages**: English, Dutch, French, German, Italian and Spanish. Other languages show the texts of the card in English.
@@ -120,6 +133,8 @@ To keep a boost going, something has to switch it on again each time the heater 
 
 Open the settings of the card, unfold **Boost** and press **Set up boost**. You need to be an administrator. The card then creates, for a heater called `climate.heater_bathroom`:
 
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/boost-setup.png" width="412" alt="The section Boost in the settings of the card, with the button Set up boost and what it will create">
+
 | What | Name | |
 | --- | --- | --- |
 | Script | `script.heater_boost` | Only with the first heater. All others use the same one |
@@ -130,6 +145,10 @@ You find them in Home Assistant under **Settings**, with your other scripts and 
 If you already have another script called `heater_boost`, the card leaves it alone and tells you.
 
 Afterwards you can choose the times on the buttons in the same place. The default is 1 and 2 hours.
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/boost-times.png" width="412" alt="The same section after the setup, with the times on the buttons">
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/boost-buttons.png" width="376" alt="The row Boost in the pop-up, with buttons for 1 and 2 hours">
 
 ### Good to know
 
@@ -161,13 +180,21 @@ With `stop: true` instead of `minutes`, it ends a running boost.
 
 If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Schedule**, which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
 
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-row.png" width="376" alt="The row Schedule in the pop-up, with the next change">
+
 At the bottom of the pop-up, a bar shows what the schedules plan for today, from midnight to midnight: the warmer, the stronger the color, and the current part in full color. The bar is only there on days with an active schedule. To leave it out, switch off **Pop-up > Schedule bar** in the card's settings.
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-bar.png" width="388" alt="The bar with the schedule of today and a mark for the current time">
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-options.png" width="412" alt="The section Pop-up in the settings of the card, with switches for the schedule bar and the temperature graph">
 
 A tap on the row opens a page with:
 
 - **Each schedule of this heater**, with its next change and a switch to turn it on or off.
 - **Its times and temperatures** for the whole day. The part that applies right now is marked.
 - **Edit schedules**, which lists the schedules of this heater. Tap one to open its editor, or add another one. This needs the [Scheduler card](https://github.com/nielsfaber/scheduler-card), because the editor is part of it. Without that card, the row is not there.
+
+  <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-page.png" width="404" alt="The page Schedule with a switch for each schedule, and their times and temperatures">
 
 The tile can show the next change as well: choose **Next schedule change** under **Content > State content**.
 
