@@ -15,7 +15,7 @@ const boost = (more) => home.call('script', 'turn_on', { entity_id: 'script.heat
   const browser = await chromium.launch({ channel: 'chromium' });
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, storageState: home.login().page });
   const page = await context.newPage();
-  page.on('pageerror', (err) => console.log('PAGE', err.message));
+  page.on('pageerror', (err) => check('no page errors', false, err.message));
   // The editor by itself, so that the test does not depend on Home Assistant's page around it.
   const edit = async (name) => {
     await page.goto(`${home.URL}/test-rooms/${name}`);
@@ -26,17 +26,17 @@ const boost = (more) => home.call('script', 'turn_on', { entity_id: 'script.heat
       const editor = document.createElement('heater-tile-editor');
       editor.hass = hass; editor.setConfig({ type: 'custom:heater-tile', entity });
       setInterval(() => { editor.hass = document.querySelector('home-assistant').hass; }, 300);
-      document.body.prepend(editor);
+      document.querySelector('home-assistant').shadowRoot.prepend(editor);
     }, `climate.heater_${name}`);
     await wait(2);
   };
   const press = (text) => page.evaluate((label) => {
-    const button = [...document.querySelector('heater-tile-editor').shadowRoot.querySelectorAll('.setup ha-button')].find((one) => one.textContent === label);
-    if (!button) return document.querySelector('heater-tile-editor').shadowRoot.querySelector('.setup').innerText;
+    const button = [...document.querySelector('home-assistant').shadowRoot.querySelector('heater-tile-editor').shadowRoot.querySelectorAll('.setup ha-button')].find((one) => one.textContent === label);
+    if (!button) return document.querySelector('home-assistant').shadowRoot.querySelector('heater-tile-editor').shadowRoot.querySelector('.setup').innerText;
     button.click();
     return 'pressed';
   }, text);
-  const shown = () => page.evaluate(() => document.querySelector('heater-tile-editor').shadowRoot.querySelector('.setup').innerText);
+  const shown = () => page.evaluate(() => document.querySelector('home-assistant').shadowRoot.querySelector('heater-tile-editor').shadowRoot.querySelector('.setup').innerText);
 
   await edit('bedroom');
   check('says what it creates', /timer for this heater/.test(await shown()) && /script for all/.test(await shown()), await shown());
@@ -45,7 +45,7 @@ const boost = (more) => home.call('script', 'turn_on', { entity_id: 'script.heat
   check('the timer', await value(TIMER) === 'idle', await value(TIMER));
   check('its name', (await home.state(TIMER)).attributes.friendly_name === 'Heater Bedroom Boost');
   check('the script', await value('script.heater_boost') === 'off', await value('script.heater_boost'));
-  check('says that it is ready', /ready for this heater/.test(await shown()), await shown());
+  check('says that it is ready', /set up for this heater/.test(await shown()), await shown());
   await edit('kitchen');
   check('only needs a timer for the second', !/script for all/.test(await shown()), await shown());
   await press('Set up boost');
