@@ -1,0 +1,59 @@
+# Heater Tile
+
+Control a Bosch radiator thermostat from one small tile that looks like it belongs to Home Assistant. Set the temperature, start a boost, see when something needs attention, and tap its name for a pop-up with everything else.
+
+## How the boost works
+
+A boost opens the valve fully, whatever the target temperature is, to warm up a room quickly. The heater can do this by itself, but it always **ends a boost after 5 minutes**. That is often too short, for example to warm up a bathroom before a shower. This card can make a boost last as long as you like, such as 1 or 2 hours.
+
+### Why this needs a script and a timer
+
+To keep a boost going, something has to switch it on again each time the heater ends it. The card cannot do that, because it only runs while you have the dashboard open. So Home Assistant does it in the background, with two helpers:
+
+- **A script**, one for all heaters. It switches the boost on, waits until the heater ends it, and switches it on again until the time is up.
+- **A timer**, one for each heater. It remembers when the boost ends. The script checks it to know when to stop, and the card reads it to show the time left, the same on every phone and tablet.
+
+### What "Set up boost" does
+
+Open the settings of the card, unfold **Boost** and press **Set up boost**. You need to be an administrator. The card then creates, for a heater called `climate.heater_bathroom`:
+
+| What | Name | |
+| --- | --- | --- |
+| Script | `script.heater_boost` | Only with the first heater. All others use the same one |
+| Timer | `timer.heater_bathroom_boost` | In the same area as the heater |
+
+You find them in Home Assistant under **Settings**, with your other scripts and helpers. Nothing is changed on the heater itself, and no boost starts. Repeat this for each heater that you want to boost for longer.
+
+If you already have another script called `heater_boost`, the card leaves it alone and tells you.
+
+Afterwards you can choose the times on the buttons in the same place. The default is 1 and 2 hours.
+
+### Good to know
+
+- **Without the setup**, the card still has a button for the 5 minutes that the heater can do by itself.
+- **During a long boost**, the valve pauses for some seconds every 5 minutes, until the script has switched the boost on again.
+- **Stop** ends the boost early. Choosing a time again while a boost runs is also possible with the script, and sets a new end.
+- **If Home Assistant restarts** during a boost, the boost is not continued. The heater ends it by itself after 5 minutes at most.
+- **If you change the entity ID of the heater**, set up the boost again, because the timer is found by that name.
+- **Remove boost**, in the same place, deletes the timer of this heater. The script is deleted together with the last timer.
+- **Update script** appears there when a new version of the card brings a better script.
+
+### Use it in your automations
+
+Once a heater is set up, you can also start the script yourself, for example to warm up the bathroom in the morning:
+
+```yaml
+action: script.turn_on
+target:
+  entity_id: script.heater_boost
+data:
+  variables:
+    heater: climate.heater_bathroom
+    minutes: 60
+```
+
+With `stop: true` instead of `minutes`, it ends a running boost.
+
+## License
+
+MIT

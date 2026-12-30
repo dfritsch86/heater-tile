@@ -25,8 +25,12 @@ const home = require('./home.js');
   const setting = () => page.locator('heater-tile-editor').evaluate((e) => JSON.stringify(e._config.boost_minutes));
   const press = async () => { await page.locator('heater-tile-editor .setup ha-button').first().click(); await page.waitForTimeout(3000); };
   check('nothing to save at first', await saveOff());
+  const help = () => page.locator('heater-tile-editor .setup a').evaluate((a) => [a.href, a.target, a.offsetHeight > 0].join());
+  const HELP = 'https://github.com/dfritsch86/heater-tile#how-the-boost-works,_blank,true';
+  check('the explanation is linked before', await help() === HELP);
   await press();
   check('setting up can be saved', !(await saveOff()) && await setting() === '[60,120]');
+  check('the explanation is linked after', await help() === HELP);
   await shot('editor-ready');
   await press(); // asks
   await press();

@@ -24,6 +24,7 @@
   const numberOf = (st) => (isKnown(st) && Number.isFinite(Number(st.state)) ? Number(st.state) : undefined);
   const OFF = 'var(--state-inactive-color, #9e9e9e)';
   const RED = 'var(--red-color, #f44336)';
+  const README = 'https://github.com/dfritsch86/heater-tile';
   // An error keeps the device from doing its job. With a warning it still works, but somebody should take care of it.
   const WARNING = 'var(--warning-color, #ffa600)';
   const problemColor = (problem) => (problem.warning ? WARNING : RED);
@@ -169,6 +170,7 @@
     .setup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
     .setup p, .setup ul { margin: 0; line-height: 20px; }
     .setup ul { padding-inline-start: 20px; }
+    .setup a { color: var(--primary-color); line-height: 20px; }
     .setup .error { color: var(--error-color); }
   `;
 
@@ -644,7 +646,7 @@
       changed: 'Target last set', sources: { manual: 'on the heater', schedule: 'by its own schedule', externally: 'by Home Assistant' }, weekly: 'Schedule stored in the heater', weeklyHint: 'Used in Auto mode',
       entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons', stateContent: 'State content', hideState: 'Hide state',
       content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open', cChanged: 'Last changed', tap: 'Default: opens the pop-up',
-      why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
+      why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
       noBoost: 'This heater has no boost.', admin: 'Only an administrator can set this up.', foreign: 'There already is another script called heater_boost, so nothing was changed.', failed: 'That did not work: {e}' },
     de: { mode: 'Modus', boost: 'Boost', stop: 'Stopp', left: 'noch {n}', upTo: 'bis zu {n}', schedule: 'Zeitplan', at: '{v} um {t}', history: 'Verlauf', day: 'Letzte 24 Stunden', settings: 'Einstellungen', off: 'Aus', now: 'jetzt',
       paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
@@ -654,7 +656,7 @@
       changed: 'Ziel zuletzt gesetzt', sources: { manual: 'am Thermostat', schedule: 'vom eigenen Zeitplan', externally: 'von Home Assistant' }, weekly: 'Zeitplan im Thermostat', weeklyHint: 'Gilt im Modus Auto',
       entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten', stateContent: 'Statusinhalt', hideState: 'Status ausblenden',
       content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen', cChanged: 'Zuletzt geändert', tap: 'Standard: öffnet das Pop-up',
-      why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
+      why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
       noBoost: 'Dieses Thermostat hat keinen Boost.', admin: 'Das kann nur ein Administrator einrichten.', foreign: 'Es gibt schon ein anderes Skript namens heater_boost. Es wurde nichts geändert.', failed: 'Das hat nicht geklappt: {e}' },
     es: { mode: 'Modo', boost: 'Boost', stop: 'Parar', left: 'queda {n}', upTo: 'hasta {n}', schedule: 'Horario', at: '{v} a las {t}', history: 'Historial', day: 'Últimas 24 horas', settings: 'Ajustes', off: 'Apagado', now: 'ahora',
       paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
@@ -664,7 +666,7 @@
       changed: 'Último ajuste', sources: { manual: 'en el termostato', schedule: 'por su propio horario', externally: 'por Home Assistant' }, weekly: 'Horario guardado en el termostato', weeklyHint: 'Se usa en modo Auto',
       entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones', stateContent: 'Contenido del estado', hideState: 'Ocultar estado',
       content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta', cChanged: 'Último cambio', tap: 'Por defecto: abre la ventana',
-      why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
+      why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
       noBoost: 'Este termostato no tiene boost.', admin: 'Solo un administrador puede configurarlo.', foreign: 'Ya existe otro script llamado heater_boost. No se ha cambiado nada.', failed: 'No ha funcionado: {e}' },
     fr: { mode: 'Mode', boost: 'Boost', stop: 'Arrêter', left: 'reste {n}', upTo: 'jusqu\'à {n}', schedule: 'Programme', at: '{v} à {t}', history: 'Historique', day: 'Dernières 24 heures', settings: 'Paramètres', off: 'Éteint', now: 'maintenant',
       paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
@@ -674,7 +676,7 @@
       changed: 'Dernier réglage', sources: { manual: 'sur le thermostat', schedule: 'par son programme', externally: 'par Home Assistant' }, weekly: 'Programme dans le thermostat', weeklyHint: 'Utilisé en mode Auto',
       entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons', stateContent: 'Contenu de l\'état', hideState: 'Masquer l\'état',
       content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte', cChanged: 'Dernière modification', tap: 'Par défaut : ouvre la fenêtre',
-      why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
+      why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
       noBoost: 'Ce thermostat n\'a pas de boost.', admin: 'Seul un administrateur peut le configurer.', foreign: 'Un autre script nommé heater_boost existe déjà. Rien n\'a été modifié.', failed: 'Cela n\'a pas fonctionné : {e}' },
     it: { mode: 'Modalità', boost: 'Boost', stop: 'Ferma', left: 'resta {n}', upTo: 'fino a {n}', schedule: 'Programma', at: '{v} alle {t}', history: 'Cronologia', day: 'Ultime 24 ore', settings: 'Impostazioni', off: 'Spento', now: 'ora',
       paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
@@ -684,7 +686,7 @@
       changed: 'Ultima impostazione', sources: { manual: 'sul termostato', schedule: 'dal suo programma', externally: 'da Home Assistant' }, weekly: 'Programma nel termostato', weeklyHint: 'Usato in modalità Auto',
       entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti', stateContent: 'Contenuto dello stato', hideState: 'Nascondi stato',
       content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta', cChanged: 'Ultima modifica', tap: 'Predefinito: apre la finestra',
-      why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
+      why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
       noBoost: 'Questo termostato non ha il boost.', admin: 'Solo un amministratore può configurarlo.', foreign: 'Esiste già un altro script chiamato heater_boost. Non è stato modificato nulla.', failed: 'Non ha funzionato: {e}' },
     nl: { mode: 'Modus', boost: 'Boost', stop: 'Stop', left: 'nog {n}', upTo: 'tot {n}', schedule: 'Schema', at: '{v} om {t}', history: 'Geschiedenis', day: 'Laatste 24 uur', settings: 'Instellingen', off: 'Uit', now: 'nu',
       paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
@@ -694,7 +696,7 @@
       changed: 'Doel laatst ingesteld', sources: { manual: 'op de thermostaat', schedule: 'door eigen schema', externally: 'door Home Assistant' }, weekly: 'Schema in de thermostaat', weeklyHint: 'Gebruikt in de modus Auto',
       entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen', stateContent: 'Statusinhoud', hideState: 'Status verbergen',
       content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open', cChanged: 'Laatst gewijzigd', tap: 'Standaard: opent de pop-up',
-      why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
+      why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', howBoost: 'Zo werkt de boost', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
       noBoost: 'Deze thermostaat heeft geen boost.', admin: 'Alleen een beheerder kan dit instellen.', foreign: 'Er is al een ander script met de naam heater_boost. Er is niets gewijzigd.', failed: 'Dat is niet gelukt: {e}' },
   };
   const textFor = (language) => TEXT[(language || 'en').split('-')[0]] || TEXT.en;
@@ -706,6 +708,8 @@
   // The heater ends a boost after five minutes, and a card only runs while somebody looks at it. So for longer boosts
   // Home Assistant itself has to start it again and again: with one script for all heaters and a timer for each.
   const SCRIPT = 'heater_boost';
+  // The section of the readme that explains this. Its heading must stay the same.
+  const BOOST_HELP = `${README}#how-the-boost-works`;
   const SCRIPT_VERSION = 1;
   const MARK = 'Heater Tile boost script, version ';
   const SAME = "state_attr(boost_timer, 'finishes_at') == ends";
@@ -1473,6 +1477,11 @@
         if (admin && old) nodes.push(button(text.renew, create));
         if (admin) nodes.push(button(this._asked ? text.sure : text.remove, this._asked ? work(() => boostSetup.remove(hass, entity).then(() => store())) : () => { this._asked = true; this._showSetup(); }, { appearance: 'plain', variant: this._asked ? 'danger' : 'brand' }));
       }
+      if (boost) {
+        const at = nodes.findIndex((node) => node.localName === 'ha-button');
+        const help = el('a', '', { href: BOOST_HELP, target: '_blank', rel: 'noopener noreferrer', textContent: text.howBoost });
+        nodes.splice(at < 0 ? nodes.length : at, 0, help);
+      }
       if (this._error) nodes.push(line(this._error, 'error'));
       this._setup.replaceChildren(...nodes);
     }
@@ -1505,7 +1514,7 @@
     name: 'Heater Tile',
     description: 'A radiator thermostat in one row: target temperature, boost and problems, and a pop-up with everything else.',
     preview: true,
-    documentationURL: 'https://github.com/dfritsch86/heater-tile',
+    documentationURL: README,
     getEntitySuggestion: (hass, entity) => (isHeater(hass, entity) ? { config: { type: 'custom:heater-tile', entity } } : null),
   });
   console.info(`%c HEATER-TILE %c ${VERSION} `, 'color:#fff;background:#e65100', 'color:#e65100');
