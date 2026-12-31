@@ -27,7 +27,7 @@ test.describe('Heater', () => {
     await card.popUp();
     for (const battery of [25, 10, 0, 11]) {
       await home.change('attic', { sensor: { battery }, binary_sensor: { battery_low: battery > 10 } });
-      await expect.poll(async () => plain(await card.row('Settings').locator('.state').textContent())).toBe(`Battery ${battery}%`);
+      await expect.poll(async () => plain(await card.row('Device').locator('.state').textContent())).toBe(`Battery ${battery}%`);
       await text(card).toBe(battery <= 10 ? 'Battery low' : 'Heating · 18.5 °C');
       await expect(card.row('Replace batteries')).toHaveCount(battery <= 10 ? 1 : 0);
     }
@@ -50,29 +50,34 @@ test.describe('Heater', () => {
     const shows = (name, part) => expect.poll(async () => plain(await card.row(name).locator(part).textContent()));
     await home.change('attic', { climate: { room: 19.3 }, sensor: { battery: 40, pi_heating_demand: 30 } });
     await shows('Target', '.state').toContain('19.3 °C');
-    await shows('Settings', '.state').toBe('Battery 40%');
-    await card.enter('Settings');
+    await shows('Device', '.state').toBe('Battery 40%');
     await card.enter('Device');
-    await shows('Battery', '.value').toBe('40%');
-    await shows('Valve open', '.value').toBe('30%');
+    await shows('Battery', '.state').toBe('40%');
+    await shows('Valve open', '.state').toBe('30%');
     await home.change('attic', { sensor: { battery: 35, pi_heating_demand: 80 } });
-    await shows('Battery', '.value').toBe('35%');
-    await shows('Valve open', '.value').toBe('80%');
+    await shows('Battery', '.state').toBe('35%');
+    await shows('Valve open', '.state').toBe('80%');
   });
 
-  test('is set on the first page', async ({ card }) => {
+  test('is set on the first page', async ({ card, page }) => {
     await card.popUp();
     await plus(card.row('Target'));
     await expectState('climate.heater_attic', 'temperature').toBe(20.5);
-    // No schedule: no row and no bar. No mode that does nothing.
-    await expect(card.row('Schedule')).toHaveCount(0);
+    // No schedule: no row and no bar.
+    await expect(card.row('Scheduler')).toHaveCount(0);
     await expect(card.dialog.locator('.day:visible')).toHaveCount(0);
     const modes = card.row('Mode').getByRole('radio');
-    await expect(modes).toHaveCount(2);
+    await expect(modes).toHaveCount(3);
     await card.row('Mode').getByRole('radio', { name: 'Off' }).click();
     await expectState('climate.heater_attic').toBe('off');
     await card.row('Mode').getByRole('radio', { name: 'Heat' }).click();
     await expectState('climate.heater_attic').toBe('heat');
+    await card.row('Mode').getByRole('radio', { name: 'Auto' }).click();
+    const ask = page.locator('dialog-box');
+    await expect(ask.getByText('Set all seven days before using Auto.')).toBeVisible();
+    expect(await home.value('climate.heater_attic')).toBe('heat');
+    await ask.locator('ha-button[slot=primaryAction]').click();
+    await expectState('climate.heater_attic').toBe('auto');
   });
 
   test('boosts for a short time', async ({ card }) => {
@@ -106,16 +111,16 @@ test.describe('Heater', () => {
 
   test('warns about open windows', async ({ card }) => {
     await card.popUp();
-    const badge = card.tile().locator('.badge').first();
+    const badge = card.tile().locator('ha-tile-badge').first();
     const window = (name, open) => home.call('pretend_heater', 'change', { window: `attic_${name}`, open });
     await expect(badge).toBeHidden();
     await window('window', true);
     await expect(card.row('Window open while heating').locator('.state')).toHaveText('Attic window');
     await text(card).toBe('Window open');
     // A warning is orange. An error is red and comes first.
-    await expect(badge).toHaveCSS('background-color', 'rgb(255, 166, 0)');
+    await expect(badge.locator('.badge')).toHaveCSS('background-color', 'rgb(255, 166, 0)');
     await home.change('attic', { sensor: { error_state: 'E05' } });
-    await expect(badge).toHaveCSS('background-color', 'rgb(244, 67, 54)');
+    await expect(badge.locator('.badge')).toHaveCSS('background-color', 'rgb(244, 67, 54)');
     await text(card).toBe('Heater fault');
     await expect(badge).toHaveText('2');
     await home.change('attic', { sensor: { error_state: 'ok' } });
@@ -139,7 +144,7 @@ test('Schedules can be switched', async ({ card }) => {
   await card.popUp();
   const bar = card.dialog.locator('.day:visible .blocks span');
   await expect.poll(() => bar.count()).toBeGreaterThan(2);
-  await card.enter('Schedule');
+  await card.enter('Scheduler');
   await expect(card.dialog.locator('.slot:visible')).toHaveCount(6);
   await expect(card.dialog.locator('.slot.current:visible')).toHaveCount(2);
   // Only the Scheduler card can edit them.
@@ -151,7 +156,7 @@ test('Schedules can be switched', async ({ card }) => {
   await expect(bar).toHaveCount(3);
   await home.call('switch', 'turn_off', { entity_id: 'switch.schedule_guest' });
   await expect(card.dialog.locator('.day:visible')).toHaveCount(0);
-  await expect(card.row('Schedule').locator('.state')).toHaveText('Off');
+  await expect(card.row('Scheduler').locator('.state')).toHaveText('Off');
 });
 
 test('The graph shows its values', async ({ page, context, card }) => {
@@ -203,7 +208,6 @@ test.describe('Office', () => {
     await card.popUp();
     await expect.poll(async () => (await card.names.allTextContents()).slice(0, 3)).toEqual(['Heater fault', 'Valve needs calibration', 'Replace batteries']);
     await card.enter('Settings');
-    await card.enter('Device');
     const button = card.row('Valve calibration').locator('ha-control-button');
     await button.click();
     const ask = page.locator('dialog-box');
@@ -256,14 +260,14 @@ test.describe('Office', () => {
 
   test('can hide the problems on the tile', async ({ card }) => {
     const show = (value) => card.tile().evaluate((tile, show_problems) => tile.setConfig({ ...tile._config, show_problems }), value);
-    const badge = card.tile().locator('.badge');
+    const badge = card.tile().locator('ha-tile-badge');
     await expect(badge).toBeVisible();
     await expect(card.state()).toHaveText(/fault/i);
     await show(false);
     await expect(badge).toBeHidden();
     await expect(card.state()).not.toHaveText(/fault/i);
     // The pop-up still lists them.
-    await card.tile().locator('.row > .background').first().click(NAME);
+    await card.tile().locator('ha-tile-container > .background').first().click(NAME);
     await expect(card.row('Heater fault')).toBeVisible();
   });
 });

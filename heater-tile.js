@@ -7,8 +7,7 @@
 (() => {
   'use strict';
 
-  // One number for Heater Tile, Dyson Tile and Hue Room Tile: the same number means the same shared code.
-  const VERSION = '0.12.1';
+  const VERSION = '0.13.0';
 
   const README = 'https://github.com/dfritsch86/heater-tile';
 
@@ -42,6 +41,22 @@
     }
   }
 
+  // Home Assistant lets people choose number punctuation independently of the language.
+  function decimal(value, locale, options) {
+    const { number_format: style, language } = locale;
+    const languages = { comma_decimal: 'en-US', decimal_comma: 'de', space_comma: 'fr', quote_decimal: 'de-CH', none: 'en-US' };
+    return formatNumber(value, style === 'system' ? undefined : languages[style] || language,
+      style === 'none' ? { ...options, useGrouping: false } : options);
+  }
+
+  function clockTime(hass, date, options = {}) {
+    const { language, time_format: style, time_zone: zone } = hass.locale;
+    const twelve = style === '12' || (style !== '24' &&
+      new Intl.DateTimeFormat(style === 'system' ? undefined : language, { hour: 'numeric' }).resolvedOptions().hour12);
+    return new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit', hourCycle: twelve ? 'h12' : 'h23',
+      timeZone: zone === 'server' ? hass.config.time_zone : undefined, ...options }).format(date);
+  }
+
   // A color of Home Assistant's color picker: one of the theme, or any CSS color.
   function cssColor(value) {
     if (!value || value === 'state') return undefined;
@@ -57,8 +72,10 @@
   }
 
   // Only the states of this device matter, of all that change in a home.
-  const isSame = (old, hass, d) => !!old && !!d && !!d.ids && old.entities === hass.entities && old.localize === hass.localize && old.locale === hass.locale
-    && old.formatEntityState === hass.formatEntityState && !d.ids.some((id) => old.states[id] !== hass.states[id]);
+  const isSame = (old, hass, d) => !!old && !!d?.ids
+    && old.devices === hass.devices && old.config === hass.config && old.entities === hass.entities
+    && old.localize === hass.localize && old.locale === hass.locale
+    && old.formatEntityName === hass.formatEntityName && old.formatEntityState === hass.formatEntityState && !d.ids.some((id) => old.states[id] !== hass.states[id]);
 
   // The chosen name: a text, or what Home Assistant's name setting made of it.
   const nameFor = (hass, st, { name }) => (typeof name === 'string' ? name : name ? hass.formatEntityName(st, name) : st.attributes.friendly_name || st.entity_id);
@@ -67,22 +84,28 @@
 
   // Only those Home Assistant has no translation for. A card adds its own in TEXT, which wins if a word is in both.
   const WORDS = {
-    en: { mode: 'Mode', settings: 'Settings', off: 'Off', left: '{n} left', device: 'Device', firmware: 'Firmware', upToDate: 'Up to date', update: 'Update available',
+    en: { deepLink: 'Deep link', deepLinkHint: 'Enter the part after # in the view URL. Leave empty to disable.',
+      mode: 'Mode', settings: 'Settings', off: 'Off', left: '{n} left', device: 'Device', firmware: 'Firmware', upToDate: 'Up to date', update: 'Update available',
       showProblems: 'Show errors and warnings', problemsHint: 'Badge on the icon, and the message instead of the state. The pop-up always shows them.',
       stateContent: 'State content', hideState: 'Hide state', cChanged: 'Last changed', tap: 'Default: opens the pop-up' },
-    de: { mode: 'Modus', settings: 'Einstellungen', off: 'Aus', left: 'noch {n}', device: 'Gerät', firmware: 'Firmware', upToDate: 'Aktuell', update: 'Update verfügbar',
+    de: { deepLink: 'Direktlink', deepLinkHint: 'Gib den Teil nach # in der URL der Ansicht ein. Zum Deaktivieren leer lassen.',
+      mode: 'Modus', settings: 'Einstellungen', off: 'Aus', left: 'noch {n}', device: 'Gerät', firmware: 'Firmware', upToDate: 'Aktuell', update: 'Update verfügbar',
       showProblems: 'Fehler und Warnungen anzeigen', problemsHint: 'Badge am Symbol und die Meldung anstelle des Status. Das Pop-up zeigt sie immer.',
       stateContent: 'Statusinhalt', hideState: 'Status ausblenden', cChanged: 'Zuletzt geändert', tap: 'Standard: öffnet das Pop-up' },
-    es: { mode: 'Modo', settings: 'Ajustes', off: 'Apagado', left: 'queda {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Actualizado', update: 'Actualización disponible',
+    es: { deepLink: 'Enlace directo', deepLinkHint: 'Introduce la parte que sigue a # en la URL de la vista. Déjalo vacío para desactivar.',
+      mode: 'Modo', settings: 'Ajustes', off: 'Apagado', left: 'queda {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Actualizado', update: 'Actualización disponible',
       showProblems: 'Mostrar errores y avisos', problemsHint: 'Insignia en el icono y el mensaje en lugar del estado. La ventana emergente los muestra siempre.',
       stateContent: 'Contenido del estado', hideState: 'Ocultar estado', cChanged: 'Último cambio', tap: 'Por defecto: abre la ventana' },
-    fr: { mode: 'Mode', settings: 'Paramètres', off: 'Éteint', left: 'reste {n}', device: 'Appareil', firmware: 'Micrologiciel', upToDate: 'À jour', update: 'Mise à jour disponible',
+    fr: { deepLink: 'Lien direct', deepLinkHint: 'Saisissez la partie après # dans l’URL de la vue. Laissez vide pour désactiver.',
+      mode: 'Mode', settings: 'Paramètres', off: 'Éteint', left: 'reste {n}', device: 'Appareil', firmware: 'Micrologiciel', upToDate: 'À jour', update: 'Mise à jour disponible',
       showProblems: 'Afficher les erreurs et avertissements', problemsHint: 'Badge sur l\'icône et message à la place de l\'état. La fenêtre contextuelle les affiche toujours.',
       stateContent: 'Contenu de l\'état', hideState: 'Masquer l\'état', cChanged: 'Dernière modification', tap: 'Par défaut : ouvre la fenêtre' },
-    it: { mode: 'Modalità', settings: 'Impostazioni', off: 'Spento', left: 'resta {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Aggiornato', update: 'Aggiornamento disponibile',
+    it: { deepLink: 'Link diretto', deepLinkHint: 'Inserisci la parte dopo # nell’URL della vista. Lascia vuoto per disattivare.',
+      mode: 'Modalità', settings: 'Impostazioni', off: 'Spento', left: 'resta {n}', device: 'Dispositivo', firmware: 'Firmware', upToDate: 'Aggiornato', update: 'Aggiornamento disponibile',
       showProblems: 'Mostra errori e avvisi', problemsHint: 'Badge sull\'icona e messaggio al posto dello stato. La finestra popup li mostra sempre.',
       stateContent: 'Contenuto dello stato', hideState: 'Nascondi stato', cChanged: 'Ultima modifica', tap: 'Predefinito: apre la finestra' },
-    nl: { mode: 'Modus', settings: 'Instellingen', off: 'Uit', left: 'nog {n}', device: 'Apparaat', firmware: 'Firmware', upToDate: 'Bijgewerkt', update: 'Update beschikbaar',
+    nl: { deepLink: 'Directe link', deepLinkHint: 'Vul het deel na # in de URL van de weergave in. Laat leeg om uit te schakelen.',
+      mode: 'Modus', settings: 'Instellingen', off: 'Uit', left: 'nog {n}', device: 'Apparaat', firmware: 'Firmware', upToDate: 'Bijgewerkt', update: 'Update beschikbaar',
       showProblems: 'Fouten en waarschuwingen tonen', problemsHint: 'Badge op het pictogram en de melding in plaats van de status. De pop-up toont ze altijd.',
       stateContent: 'Inhoud van de status', hideState: 'Status verbergen', cChanged: 'Laatst gewijzigd', tap: 'Standaard: opent de pop-up' },
   };
@@ -97,6 +120,28 @@
   const editorText = () => textFor(document.documentElement.lang);
 
   // ================================================================ Home Assistant's elements
+
+  // Let the native tile choose and render its warning, including while Home Assistant starts.
+  const MISSING_ENTITY = Symbol('missing entity');
+  async function showMissingEntity(host) {
+    const { entity } = host._config;
+    const root = host.shadowRoot;
+    const current = root.firstElementChild;
+    if (current?.localName === 'hui-tile-card' && current.dataset.entity === entity) {
+      current.hass = host.hass;
+      return;
+    }
+    const pending = document.createComment(entity);
+    root.replaceChildren(pending);
+    const helpers = await window.loadCardHelpers();
+    if (!pending.parentNode) return; // The entity arrived or the card changed while loading.
+    const tile = helpers.createCardElement({ type: 'tile', entity });
+    tile.dataset.entity = entity;
+    tile.style.display = 'block';
+    tile.style.height = '100%';
+    if (host.hass) tile.hass = host.hass;
+    pending.replaceWith(tile);
+  }
 
   // Home Assistant's own cards leave taps, holds and double taps to one shared element.
   function listenForPresses(node, options) {
@@ -130,8 +175,16 @@
   // A card adds what only it has.
   const BASE_STYLE = `
     ha-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-    /* A row has the structure of Home Assistant's own tile: a background that reacts to presses, and on it the
-       icon, the name and the controls. */
+    ha-card:not(.plain) { transition: box-shadow .18s ease-in-out, border-color .18s ease-in-out; }
+    ha-card:has(ha-tile-container[focused]) { border-color: var(--color);
+      box-shadow: var(--ha-card-box-shadow, 0 0 0 0 transparent), 0 0 0 1px var(--color); }
+    ha-tile-container { --tile-color: var(--color); }
+    ha-tile-icon { --tile-icon-color: var(--tile-color); }
+    ha-tile-badge { position: absolute; top: 3px; inset-inline-end: 3px; }
+    ha-tile-badge span { font-size: 11px; font-weight: 700; line-height: 16px; }
+    hui-card-features { --feature-color: var(--tile-color); }
+    [slot=secondary][hidden], .row[hidden] { display: none; }
+    /* Rows in the pop-up. */
     .row { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; --tile-color: var(--color); }
     .background { position: absolute; inset: -4px -8px; border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); overflow: hidden;
       -webkit-tap-highlight-color: transparent; --ha-ripple-color: var(--color); --ha-ripple-hover-opacity: .04; --ha-ripple-pressed-opacity: .12; }
@@ -141,34 +194,13 @@
     .content { position: relative; flex: 1; min-width: 0; min-height: 42px; box-sizing: border-box; display: flex; align-items: center; gap: 10px;
       pointer-events: none; }
     .symbol { position: relative; display: flex; flex: none; }
-    ha-tile-icon { --tile-icon-color: var(--tile-color); position: relative; padding: 6px; margin: -6px; }
-    ha-tile-info { position: relative; min-width: 0; }
-    [slot=secondary][hidden], .badge[hidden], .badge [hidden], .row[hidden] { display: none; }
-    /* The size and place of the badge on Home Assistant's own tile. */
-    .badge span { font-size: 11px; font-weight: 700; line-height: 16px; }
-    .badge { position: absolute; top: -3px; inset-inline-end: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--badge-color, ${RED}); color: #fff;
-      display: flex; align-items: center; justify-content: center; --mdc-icon-size: 12px; }
-    /* On the tile, sizes count from the outer edge of the card, whatever the width of the theme's border.
-       A plain card has no frame and looks like a page of the pop-up. */
-    ha-card:not(.plain) { --border: var(--ha-card-border-width, 1px); justify-content: space-between;
-      transition: box-shadow .18s ease-in-out, border-color .18s ease-in-out; }
-    ha-card:not(.plain):has(.background:focus-visible) { border-color: var(--color);
-      box-shadow: var(--ha-card-box-shadow, 0 0 0 0 transparent), 0 0 0 1px var(--color); }
-    ha-card:not(.plain) .row { position: static; flex: 1; gap: 0; margin: calc(-1 * var(--border)); }
-    ha-card:not(.plain) .background { inset: 0; margin: calc(-1 * var(--border)); box-shadow: none; }
-    ha-card:not(.plain) .content { min-height: var(--row-height, 56px); padding: 0 10px; }
-    .features { position: relative; box-sizing: border-box; --feature-color: var(--color); }
-    .row > .features { flex: none; width: calc(50% - var(--column-gap, 0px) / 2 - 12px); padding-inline-end: 12px; --feature-height: 36px; }
-    ha-card > .features { --side: calc(12px - var(--border)); padding: 0 var(--side) var(--side); margin-top: var(--border); }
-    .two-lines.fixed > .row > .features { --feature-height: 42px; }
-    .two-lines > .features { --ha-card-feature-column-gap: calc(var(--column-gap, 0px) + 24px);
-      --ha-card-feature-divider: 1px solid var(--ha-color-border-neutral-quiet);
-      --ha-card-feature-divider-inset: calc(12px + var(--column-gap, 0px) / 2); }
+    ha-tile-icon:not([slot=icon]) { position: relative; padding: 6px; margin: -6px; }
+    ha-tile-info:not([slot=info]) { position: relative; min-width: 0; }
     .error { padding: 16px; color: var(--error-color); }
     /* The pop-up. */
     .page { display: flex; flex-direction: column; gap: 12px; }
-    .page.lines { gap: 6px; }
-    .page.lines h3:not(:first-child) { margin-top: 14px; }
+    .page.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+    .page.lines .name, .page.lines .state { white-space: normal; overflow-wrap: anywhere; }
     .control { position: relative; flex: none; width: calc(50% - 4px); }
     .value { position: relative; flex: none; max-width: 60%; font-size: 14px; color: var(--secondary-text-color); pointer-events: none; }
     /* The value next to a finger or the mouse, with the look of that of Home Assistant's slider. */
@@ -356,10 +388,34 @@
   // interrupts a finger on a slider. Without an icon it is a line of a page with settings.
   let rows = 0;
   class Row {
-    constructor({ onIcon, onInfo = {}, control, arrow, plain }) {
-      this.root = el('div', 'row');
+    constructor({ onIcon, onInfo = {}, control, arrow, plain, tile }) {
       const id = `info-${rows += 1}`;
       const used = Object.values(onInfo).some(Boolean);
+      const info = el('ha-tile-info', '', { id });
+      info.append(this.name = el('span', 'name', { slot: 'primary' }), this.state = el('span', 'state', { slot: 'secondary' }));
+      if (!plain) {
+        const active = !!onIcon && Object.values(onIcon).some(Boolean);
+        this.icon = el('ha-tile-icon', '', { interactive: active, actionHandlerOptions: pressOptions(onIcon || {}) });
+        if (active) this.icon.style.pointerEvents = 'auto';
+        // With only hold or double tap on the icon, a single tap still belongs to the tile.
+        const actions = tile && active && !onIcon.tap ? { ...onIcon, tap: onInfo.tap } : onIcon;
+        runPresses(this.icon, actions || {});
+        this.icon.append(this.symbol = el('ha-state-icon', '', { slot: 'icon' }));
+      }
+
+      // On the dashboard Home Assistant owns the entire surface, including presses and feature placement.
+      if (tile) {
+        this.root = el('ha-tile-container', '', { interactive: used, actionHandlerOptions: { ...pressOptions(onInfo), disabled: !used } });
+        runPresses(this.root, onInfo);
+        this.icon.slot = 'icon';
+        info.slot = 'info';
+        this.name.id = 'name';
+        this.root.append(this.icon, info);
+        return;
+      }
+
+      // Dialog rows can have a trailing control, a navigation arrow or no icon at all.
+      this.root = el('div', 'row');
       this.background = el('div', 'background');
       this.background.append(el('ha-ripple', '', { disabled: !used }));
       if (used) {
@@ -369,19 +425,10 @@
         runPresses(this.background, onInfo);
       }
       listenForPresses(this.background, { ...pressOptions(onInfo), disabled: !used });
-      const info = el('ha-tile-info', '', { id });
-      info.append(this.name = el('span', 'name', { slot: 'primary' }), this.state = el('span', 'state', { slot: 'secondary' }));
       const content = el('div', 'content');
-      if (!plain) {
-        const active = !!onIcon && Object.values(onIcon).some(Boolean);
-        this.icon = el('ha-tile-icon', '', { interactive: active, actionHandlerOptions: pressOptions(onIcon || {}) });
-        if (active) this.icon.style.pointerEvents = 'auto';
-        runPresses(this.icon, onIcon || {});
-        this.icon.append(this.symbol = el('ha-state-icon', '', { slot: 'icon' }));
-        this.badge = el('div', 'badge', { hidden: true });
-        this.badge.append(this.mark = el('ha-icon', '', { icon: 'mdi:exclamation-thick' }), this.count = el('span'));
+      if (this.icon) {
         const box = el('div', 'symbol');
-        box.append(this.icon, this.badge);
+        box.append(this.icon);
         content.append(box);
       }
       content.append(info);
@@ -421,13 +468,25 @@
         this.symbol.stateObj = v.entity;
         this.symbol.hass = v.hass;
         this.icon.accessibleLabel = v.iconLabel || v.name;
+        // Older tile icons take the button name from their slotted content.
+        if (this.icon.interactive && !('accessibleLabel' in Object.getPrototypeOf(this.icon))) {
+          this.symbol.role = 'img';
+          this.symbol.ariaLabel = this.icon.accessibleLabel;
+        }
         // The number of problems, if there are several, in the color of the worst one.
         const problems = v.problems || [];
-        this.badge.hidden = !problems.length;
-        if (problems.length) this.badge.style.setProperty('--badge-color', problemColor(problems[0]));
-        this.mark.hidden = problems.length > 1;
-        this.count.textContent = problems.length > 1 ? problems.length : '';
-        this.mark.icon = (problems.length === 1 && problems[0].icon) || 'mdi:exclamation-thick';
+        if (problems.length) {
+          if (!this.badge) {
+            this.badge = el('ha-tile-badge');
+            this.icon.append(this.badge);
+          }
+          this.badge.style.setProperty('--tile-badge-background-color', problemColor(problems[0]));
+          if (problems.length > 1) this.badge.replaceChildren(el('span', '', { textContent: problems.length }));
+          else this.badge.replaceChildren(el('ha-icon', '', { icon: problems[0].icon || 'mdi:exclamation-thick' }));
+        } else if (this.badge) {
+          this.badge.remove();
+          this.badge = undefined;
+        }
       }
       if (this.control) this.control.update({ name: v.name, hass: v.hass, ...v.control });
       if (v.value !== undefined) {
@@ -442,7 +501,17 @@
   // What changes while a pop-up is open: the contexts it subscribes to, and what of Home Assistant's data each one is.
   // https://developers.home-assistant.io/docs/frontend/data#available-contexts
   const LIVE = { states: (states) => ({ states }), entities: (entities) => ({ entities }), devices: (devices) => ({ devices }),
-    hassFormatters: (all) => all, hassInternationalization: (all) => all };
+    hassConfig: (all) => all, hassFormatters: (all) => all, hassInternationalization: (all) => all };
+
+  // The native details combine history and logbook. Numeric sensors have no logbook entries.
+  const hasHistory = (hass) => hass.config.components.includes('history');
+  function showHistory(hass, id) {
+    const st = hass.states[id];
+    if (!st) return false;
+    const { unit_of_measurement, state_class } = st.attributes;
+    return hasHistory(hass) || (hass.config.components.includes('logbook') &&
+      !(id.startsWith('sensor.') && (unit_of_measurement || state_class)));
+  }
 
   // Opened through Home Assistant's dialog manager. Its pages are views inside the same dialog, with an arrow back.
   // It takes from the tile only how to read the device: read(hass). It gets the news itself, because the dashboard can
@@ -458,7 +527,7 @@
     connectedCallback() {
       if (!this.params) return;
       if (!this._dialog) this._build();
-      this._subscribe();
+      if (!this._d.error) this._subscribe();
     }
 
     _build() {
@@ -472,7 +541,11 @@
       });
       this.attachShadow({ mode: 'open' }).append(el('style', '', { textContent: STYLE + DIALOG_STYLE }), this._dialog);
       this._hass = tile.hass;
-      this._d = tile.read(this._hass);
+      this._d = tile.read(this._hass, this.params.config);
+      if (this._d.error) {
+        queueMicrotask(() => { this._closed(); this.remove(); });
+        return;
+      }
       this._start();
       this._dialog.open = true;
     }
@@ -495,8 +568,9 @@
     }
 
     refresh() {
-      const d = this.params.tile.read(this._hass);
-      if (!d.error) this._update(d);
+      const d = this.params.tile.read(this._hass, this.params.config);
+      if (d.error) this.closeDialog();
+      else this._update(d);
     }
 
     _start() {
@@ -523,13 +597,13 @@
     }
 
     _line(id, control, read) {
-      return this._row({ plain: true, control, onInfo: { tap: () => this._openDetails(id) } }, read);
+      return this._row({ control, onInfo: { tap: () => this._openDetails(id) } }, (d) => ({ entity: d.hass.states[id], ...read(d) }));
     }
 
     // "more" is what else the line shows, such as a color.
     _switchLine(id, iconOn, iconOff, name, more) {
       return this._line(id, new Switch((on) => this._call(id.split('.')[0], on ? 'turn_on' : 'turn_off', { entity_id: id }), iconOn, iconOff),
-        ({ hass: { states } }) => ({ name, ...more, control: { value: isOn(states[id]), gone: isGone(states[id]) } }));
+        ({ hass: { states } }) => ({ name, icon: isOn(states[id]) ? iconOn : iconOff, ...more, control: { value: isOn(states[id]), gone: isGone(states[id]) } }));
     }
 
     // One row for each problem that can come up while the pop-up is open.
@@ -543,20 +617,35 @@
     _push(view) {
       const below = this._views[this._views.length - 1];
       if (below) {
+        // A keyboard user should be able to go back without tabbing through the whole dialog.
+        let focused = this.shadowRoot.activeElement;
+        while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+        below.returnFocus = focused?.matches(':focus-visible') ? focused : undefined;
         below.scrolled = this._scrolled();
         for (const node of below.nodes) node.style.display = 'none';
         const arrow = el('ha-icon-button-prev', '', { slot: 'headerNavigationIcon' });
         arrow.addEventListener('click', () => this._goBack());
+        view.back = arrow;
         view.nodes.push(arrow);
       }
       this._views.push(view);
       this._dialog.append(...view.nodes);
       this._showTop();
       view.update(this._d);
+      if (below?.returnFocus) {
+        requestAnimationFrame(() => {
+          if (this._views.at(-1) !== view || !view.back.isConnected) return;
+          // In 2026.9 only the inner icon button delegates focus.
+          const root = view.back.shadowRoot;
+          const button = root.delegatesFocus ? view.back : root.querySelector('ha-icon-button');
+          button.focus({ preventScroll: true });
+        });
+      }
     }
 
-    _openPage({ rows: list, lines }, title) {
+    _openPage({ rows: list, lines, columns }, title) {
       const root = el('div', `page${lines ? ' lines' : ''}`);
+      if (columns) root.classList.add('columns');
       root.append(...list.map((row) => row.root));
       this._push({ title, nodes: [root], update: (d) => { for (const row of list) if (row.update) row.update(d); } });
     }
@@ -568,8 +657,8 @@
     _openEntity(tag, entityId, buttons = []) {
       const { hass } = this._d;
       const content = el(tag, '', { hass, entityId });
-      const name = this._nameOf(hass.states[entityId]);
-      this._push({ title: () => name, details: true, nodes: [content, ...buttons], update: (d) => { content.hass = d.hass; } });
+      const name = () => this._d.hass.states[entityId] ? this._nameOf(this._d.hass.states[entityId]) : this._d.name;
+      this._push({ title: name, entityId, details: true, nodes: [content, ...buttons], update: (d) => { content.hass = d.hass; } });
       return content;
     }
 
@@ -582,7 +671,8 @@
         return node;
       };
       const admin = !!hass.user && hass.user.is_admin;
-      const buttons = [button('history', 'mdi:chart-box-outline', () => this._openEntity('ha-more-info-history-and-logbook', entityId))];
+      const buttons = [];
+      if (showHistory(hass, entityId)) buttons.push(button('history', 'mdi:chart-box-outline', () => this._openEntity('ha-more-info-history-and-logbook', entityId)));
       if (admin) {
         buttons.push(button('settings', 'mdi:cog-outline', () => this.dispatchEvent(new CustomEvent('hass-more-info',
           { detail: { entityId, view: 'settings' }, bubbles: true, composed: true }))));
@@ -596,6 +686,10 @@
     _goBack() {
       for (const node of this._views.pop().nodes) node.remove();
       this._showTop();
+      const view = this._views.at(-1);
+      const target = view.returnFocus;
+      view.returnFocus = undefined;
+      if (target?.isConnected) target.focus({ preventScroll: true });
     }
 
     _showTop() {
@@ -617,8 +711,22 @@
     }
 
     _update(d) {
+      const old = this._d;
       this._d = d;
+      // Rows capture entity IDs and translated labels when built. Recreate them only when their
+      // structure changes, so ordinary state updates leave sliders and navigation alone.
+      const componentsChanged = ['history', 'logbook', 'recorder'].some((key) =>
+        old.hass.config.components.includes(key) !== d.hass.config.components.includes(key));
+      if (this._pages && (old.text !== d.text || old.structure !== d.structure || componentsChanged)) {
+        for (const view of this._views) for (const node of view.nodes) node.remove();
+        this._views = [];
+        this._start();
+        return;
+      }
+      while (this._views.some(({ entityId }) => entityId && (!d.hass.states[entityId] || componentsChanged ||
+          old.hass.locale.language !== d.hass.locale.language))) this._goBack();
       for (const view of this._views) view.update(d);
+      this._dialog.headerTitle = this._views.at(-1).title();
     }
 
     _call(domain, service, data) {
@@ -696,20 +804,29 @@
       return { tap: run('tap', tap), hold: run('hold'), double_tap: run('double_tap') };
     }
 
+    _tileIconLabel(name, defaultAction, i18n = this._hass) {
+      const action = this._config.icon_tap_action?.action ?? defaultAction;
+      return action === 'toggle' ? i18n.localize('ui.card.tile.icon_toggle', { name }) || name : name;
+    }
+
     _arrange(card, row) {
       card.append(row.root);
       const { inline, below, columns } = this._layout;
-      card.classList.toggle('two-lines', inline.length > 0 && below.length > 0);
-      card.classList.toggle('fixed', this._place === 'grid' && (this._config.grid_options || {}).rows !== 'auto');
+      row.root.featurePosition = inline.length ? 'inline' : 'bottom';
+      row.root.fixedInfoHeight = this._place === 'grid' && this._config.grid_options?.rows !== 'auto';
+      if (inline.length || below.length) {
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-labelledby', 'name');
+      }
       this._features = [];
       this._inline = inline.length ? this._featureList(inline, 'inline') : undefined;
       if (this._inline) row.root.append(this._inline);
-      if (below.length) card.append(this._featureList(below, 'bottom', columns));
+      if (below.length) row.root.append(this._featureList(below, 'bottom', columns));
     }
 
     // Home Assistant's own list of features, as in its tile.
     _featureList(features, position, columns = 1) {
-      const list = el('hui-card-features', 'features', { hass: this._hass, context: { entity_id: this._config.entity }, color: this._featureColor, position, columns, features });
+      const list = el('hui-card-features', 'features', { slot: position === 'inline' ? 'features-inline' : 'features', hass: this._hass, context: { entity_id: this._config.entity }, color: this._featureColor, position, columns, features });
       this._features.push(list);
       return list;
     }
@@ -787,7 +904,7 @@
     get _canOpen() { return !!this.data && !this.data.error; }
 
     // Also for the pop-up, even if this tile is no longer on the page.
-    read(hass) { return this._read(hass, this._config); }
+    read(hass, config = this._config) { return this._read(hass, config); }
 
     refresh() {
       if (!this._config || !this._hass) return;
@@ -795,21 +912,25 @@
       loadControls(this._config.entity, this.constructor.controls);
       if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
       if (d.error) {
+        this._row = undefined;
+        this._features = [];
+        if (d.error === MISSING_ENTITY) return showMissingEntity(this);
         const card = el('ha-card');
         card.append(el('div', 'error', { textContent: d.error }));
-        this._row = undefined;
         this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), card);
         return;
       }
       if (!this._row) this._build();
       const look = this._look(d);
-      this._row.update({ hass: this._hass, name: d.name, state: this._config.hide_state ? undefined : stateContent(d, this._config), problems: problemsOnTile(d, this._config), ...look });
+      this._row.update({ hass: this._hass, name: d.name, iconLabel: this._tileIconLabel(d.name, this.constructor.iconAction),
+        state: this._config.hide_state ? undefined : stateContent(d, this._config), problems: problemsOnTile(d, this._config), ...look });
       // For the frame of the card and the features below the row.
       this._card.style.setProperty('--color', look.color);
+      this._checkLink();
     }
 
     _build() {
-      this._row = new Row({ onInfo: this._presses('', () => this.open()), onIcon: this._presses('icon_', () => this._pressIcon()) });
+      this._row = new Row({ tile: true, onInfo: this._presses('', () => this.open()), onIcon: this._presses('icon_', () => this._pressIcon()) });
       this._card = el('ha-card');
       this._arrange(this._card, this._row);
       this.shadowRoot.replaceChildren(el('style', '', { textContent: STYLE }), this._card);
@@ -830,6 +951,7 @@
     // Home Assistant's own list of state contents has no room for those of the card.
     { name: 'state_content', visible: { field: 'hide_state', operator: 'not_eq', value: true },
       selector: { select: { multiple: true, reorder: true, mode: 'dropdown', options: Object.entries(STATE_CONTENT).map(([value, key]) => ({ value, label: text[key] })) } } },
+    { name: 'deep_link', selector: { text: {} } },
     { name: 'show_problems', selector: { boolean: {} } },
   ].filter(({ name }) => !without.includes(name)));
   const interactionsSection = () => section('interactions', 'mdi:gesture-tap', [
@@ -841,8 +963,8 @@
 
   // The labels and helper texts of these sections, with those of the card. Without one, Home Assistant's own is used.
   const fieldTexts = (text, labels = {}, helpers = {}) => {
-    const label = { entity: text.entity, state_content: text.stateContent, hide_state: text.hideState, show_problems: text.showProblems, ...labels };
-    const helper = { state_content: text.content, show_problems: text.problemsHint, tap_action: text.tap, icon_tap_action: text.tap, ...helpers };
+    const label = { deep_link: text.deepLink, entity: text.entity, state_content: text.stateContent, hide_state: text.hideState, show_problems: text.showProblems, ...labels };
+    const helper = { deep_link: text.deepLinkHint, state_content: text.content, show_problems: text.problemsHint, tap_action: text.tap, icon_tap_action: text.tap, ...helpers };
     return { computeLabel: ({ name }) => label[name], computeHelper: ({ name }) => helper[name] };
   };
 
@@ -939,12 +1061,18 @@
       content.append(this._list, this._position, ...this._moreOfFeatures());
       const panel = el('ha-expansion-panel', '', { outlined: true, header: this._hass.localize('ui.panel.lovelace.editor.card.generic.features') });
       panel.append(el('ha-icon', '', { slot: 'leading-icon', icon: 'mdi:list-box' }), content);
-      this.attachShadow({ mode: 'open' }).append(el('style', '', { textContent: EDITOR_STYLE }), ...sections, panel);
+      (this.shadowRoot || this.attachShadow({ mode: 'open' })).replaceChildren(el('style', '', { textContent: EDITOR_STYLE }), ...sections, panel);
     }
 
     _update() {
       if (!this._config || !this._hass) return;
-      if (!this.shadowRoot) this._build();
+      const language = this._hass.locale.language;
+      if (!this.shadowRoot || language !== this._language) {
+        this._language = language;
+        this._text = textFor(language);
+        this._key = undefined;
+        this._build();
+      }
       const { features, position } = featuresOf(this._config);
       for (const form of [...this._forms, this._position]) form.hass = this._hass;
       for (const form of this._forms) form.data = this._config;
@@ -963,8 +1091,586 @@
       if (this._fill) this._fill();
     }
   }
+  // Optional for tiles with a dialog. Home Assistant uses location-changed for its
+  // own navigation. A direct link can arrive before either the tile or its data.
+  const linkEvents = ['location-changed', 'hashchange', 'popstate'];
+  const WithDeepLink = (Base) => class extends Base {
+    connectedCallback() {
+      super.connectedCallback();
+      for (const event of linkEvents) window.addEventListener(event, this._checkLink);
+      this._checkLink();
+    }
 
-  const STYLE = `${BASE_STYLE}
+    disconnectedCallback() {
+      for (const event of linkEvents) window.removeEventListener(event, this._checkLink);
+      cancelAnimationFrame(this._linkFrame);
+      this._linkFrame = undefined;
+      super.disconnectedCallback();
+    }
+
+    _checkLink = () => {
+      if (!this._config?.deep_link || !location.hash || !this.isConnected || !this._canOpen || this._linkFrame !== undefined) return;
+      // Let the view finish mounting, then recheck in case navigation replaced it.
+      this._linkFrame = requestAnimationFrame(() => {
+        this._linkFrame = undefined;
+        const link = this._config.deep_link;
+        if (!this._canOpen || typeof link !== 'string' || !location.hash) return;
+        const url = new URL(location.href);
+        const hash = url.hash;
+        url.hash = link.trim();
+        if (url.hash !== hash) return;
+        // Consume once before HA pushes its dialog history entry. Back and close
+        // then return to the view without opening the dialog again.
+        url.hash = '';
+        history.replaceState(history.state, '', url);
+        this.open();
+      });
+    };
+  };
+
+  // Bosch BTH-RA via Zigbee2MQTT. Temperatures on the wire are always Celsius.
+  // https://www.zigbee2mqtt.io/devices/BTH-RA.html
+  const WEEK_STYLE = `
+    .week { display:flex; flex-direction:column; gap:12px; font-size:14px; }
+    .week button, .week input { font:inherit; font-weight:500; cursor:pointer; padding:0 12px; min-height:40px;
+      border:0; border-radius:12px; color:var(--primary-text-color); background:color-mix(in srgb,var(--color) 16%,transparent); }
+    .week button:disabled { background:var(--secondary-background-color); color:var(--disabled-text-color); cursor:default; }
+    .week button[aria-pressed=true], .week .primary:enabled { background:var(--color); color:var(--text-primary-color,#fff); }
+    .week .days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+    .week .days button { padding:0; border-radius:24px; }
+    .week .days .taken { text-decoration:line-through; color:var(--secondary-text-color); }
+    .week .group { display:flex; align-items:center; justify-content:space-between; text-align:start; background:none; padding:0; font-size:16px; }
+    .week .group:disabled { background:none; }
+    .week .group:disabled ha-icon { color:inherit; }
+    .week .group ha-icon { color:var(--secondary-text-color); }
+    .week .change { display:grid; grid-template-columns:minmax(0,1fr) minmax(136px,1.35fr) 32px; align-items:center; gap:16px; }
+    .week input { box-sizing:border-box; width:100%; min-width:0; padding:0 6px; text-align:center; font-size:14px;
+      height:36px; min-height:36px; border-radius:10px; background:var(--secondary-background-color); color-scheme:var(--ha-color-scheme, normal); }
+    .week .remove { padding:0; background:none; }
+    .week .warning { color:var(--warning-color); }
+    .week .failure { color:var(--error-color); }
+    @container (max-width: 339px) {
+      .week .change { grid-template-columns:minmax(0,1fr) 128px 28px; gap:12px; }
+      .week input { font-size:14px; padding:0; }
+    }
+    .week .change > * { min-width:0; }
+    .week .timeline { position:relative; display:grid; gap:6px 8px; align-items:center; grid-template-columns:minmax(0,1fr); }
+    .week .timeline.split { grid-template-columns:fit-content(22%) minmax(0,1fr); }
+    .week .timeline .times { grid-column:-2; top:0; margin:0; font-variant-numeric:tabular-nums; }
+    .week .timeline .hint { font-size:13px; line-height:16px; }
+    .week .timeline .slot-info { position:absolute; bottom:calc(100% + 4px); justify-self:center; padding:4px 10px;
+      background:var(--primary-text-color); color:var(--card-background-color); border-radius:8px;
+      font-size:13px; pointer-events:none; z-index:1; }
+    .week .timeline .blocks { cursor:pointer; }
+    .week .timeline .blocks span { min-width:1px; }
+    @container (max-width: 290px) { .week .timeline .times { font-size:10px; } }
+    .week .block-preview { display:contents; }
+    .week .timeline:empty { display:none; }
+    .week .blocks span { container-type:inline-size; }
+    .week .blocks b { font-weight:500; }
+    @container (max-width: 27px) { .week .blocks b { display:none; } }
+    @container (max-width: 40px) { .week .blocks b.fraction { display:none; } }
+    .calendar { display:grid; grid-template-columns:22px repeat(7,minmax(0,1fr)); gap:10px 4px;
+      text-align:center; direction:ltr; font-size:13px; font-weight:500; margin:4px 0 8px; }
+    .calendar .hours { display:flex; flex-direction:column; justify-content:space-between;
+      color:var(--secondary-text-color); font-size:11px; line-height:0; text-align:start; }
+    .calendar .blocks { height:clamp(320px,53dvh,520px); border-radius:8px; }
+    .calendar.empty .blocks { height:180px; }
+    .calendar .blocks span { left:0; right:0; bottom:auto; container-type:size; cursor:pointer;
+      font-size:clamp(10px,3cqw,13px); min-height:1px; box-shadow:inset 0 -1px var(--card-background-color,#fff); }
+    .week .blocks span.selected { outline:2px solid currentColor; outline-offset:-2px; }
+    .calendar .blocks .missing { top:0; bottom:0; cursor:default; color:var(--secondary-text-color); }
+    .calendar .blocks b.fraction { display:block; font-size:min(30cqw,12px); }
+    @container (max-height: 15px) { .calendar .blocks span b, .calendar .blocks span b.fraction { display:none; } }
+    .week .slot-info { text-align:center; font-variant-numeric:tabular-nums; }
+    .week .slot-info:empty { display:none; }
+    .week { container-type:inline-size; }
+    .week .blocks { touch-action:none; user-select:none; -webkit-user-select:none; }
+    .week-import select { width:100%; min-width:0; font:inherit; color:var(--primary-text-color);
+      background:var(--secondary-background-color); padding:12px; border:0; border-radius:12px; margin-bottom:12px; }
+    .week-import select:focus { outline:2px solid var(--primary-color); outline-offset:-2px; }
+    .week-import footer { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+    .week hr { width:100%; }
+  `;
+
+  function encodeWeek(rows) {
+    return rows.map(({ time, value }) => `${time}/${value}`).join(' ');
+  }
+
+  function parseWeek(raw) {
+    if (!raw?.trim()) return null;
+    const rows = [];
+    for (const token of raw.trim().split(/\s+/)) {
+      const match = /^([01]?\d|2[0-3]):([0-5]\d)\/(\d{1,2}(?:[.,]\d)?)$/.exec(token);
+      if (!match) return null;
+      const time = match[1].padStart(2, '0') + ':' + match[2];
+      const value = Number(match[3].replace(',', '.'));
+      if (value < 5 || value > 30 || rows.length === 10 || rows.some((row) => row.time === time)) return null;
+      rows.push({ time, value });
+    }
+    return rows.sort((a, b) => a.time.localeCompare(b.time));
+  }
+
+  function readWeek(d) {
+    return DAYS.map((key, index) => {
+      const st = d.get('weekly_schedule_' + key);
+      const raw = st?.state;
+      const rows = parseWeek(raw);
+      const date = new Date(2025, 0, 6 + index);
+      const name = (weekday) => date.toLocaleDateString(d.language, { weekday });
+      return { index, id: st?.entity_id, raw, rows, value: rows && encodeWeek(rows),
+        writable: !!(isKnown(st) && st.entity_id.startsWith('text.') && (rows || raw === '')),
+        long: name('long'), code: name('long').slice(0, 3), short: name('short').replace(/\.$/, '') };
+    });
+  }
+
+  function groupWeek(days) {
+    const groups = new Map();
+    for (const day of days) {
+      if (!groups.has(day.value)) groups.set(day.value, []);
+      groups.get(day.value).push(day);
+    }
+    return [...groups.values()];
+  }
+
+  function dayNames(days) {
+    return days.map((day) => day.code).join(', ');
+  }
+
+  // Search at most one week. Never infer through an unreadable day.
+  function midnight(days, day, selected = [], rows = day.rows) {
+    if (rows?.[0]?.time === '00:00') return;
+    for (let offset = 1; offset <= 7; offset++) {
+      const prior = days[(day.index + 7 - offset) % 7];
+      const changes = selected.includes(prior) ? rows : prior.rows;
+      if (changes?.length) return changes.at(-1).value;
+      if (!prior.writable) return;
+    }
+  }
+
+  function weekStatus(d) {
+    const days = readWeek(d);
+    const groups = groupWeek(days.filter((day) => day.rows));
+    if (!groups.length) return days.some((day) => !day.writable) ? d.text.unreadable : d.text.emptyWeek;
+    return groups.map((group) => {
+      if (group.length === 7) return d.text.everyDay;
+      if (group.length > 1 && group.at(-1).index - group[0].index === group.length - 1) {
+        return group[0].short + '–' + group.at(-1).short;
+      }
+      return group.map((day) => day.short).join(', ');
+    }).join(', ');
+  }
+
+  const weekLabel = (textContent, cls = 'hint') => el('div', cls, { textContent });
+  const weekButton = (textContent, onclick, cls) => el('button', cls, { type: 'button', textContent, onclick });
+  function weekRoot(d) {
+    const root = el('div', 'week');
+    root.style.setProperty('--color', d.color);
+    return root;
+  }
+
+  function trackSlots(grid, hover = false) {
+    // Touch devices capture the initial target. Hit-test inside the card's shadow root.
+    const selectAt = (event) => {
+      const hit = grid.getRootNode().elementFromPoint(event.clientX, event.clientY);
+      const slot = hit?.closest('.blocks span[role=button]');
+      if (slot && grid.contains(slot) && !slot.classList.contains('selected')) slot.click();
+    };
+    // Keep a vertical drag on the calendar out of the dialog's swipe-to-close gesture.
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+      grid.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
+    }
+    grid.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button || !event.target.closest('.blocks')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      grid.setPointerCapture(event.pointerId);
+      selectAt(event);
+    };
+    grid.onpointermove = grid.onpointerup = (event) => {
+      if (grid.hasPointerCapture(event.pointerId) || (hover && event.pointerType === 'mouse')) selectAt(event);
+    };
+  }
+
+  function temperatureBlocks(d, rows, start, labelDays, info, vertical = false) {
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    const blocks = el('div', 'blocks');
+    const slots = start == null ? rows : [{ time: '00:00', value: start }, ...rows];
+    slots.forEach(({ time, value }, i) => {
+      const from = minutes(time);
+      const until = slots[i + 1] ? minutes(slots[i + 1].time) : 1440;
+      const label = decimal(value, d.hass.locale) + '°';
+      const end = slots[i + 1]?.time || '24:00';
+      const title = time + '–' + end + ' · ' + label;
+      const block = el('span');
+      const detail = labelDays ? labelDays + ' · ' + title : title;
+      const show = () => {
+        info.parentNode.querySelector('.blocks .selected')?.classList.remove('selected');
+        block.classList.add('selected');
+        info.textContent = detail;
+      };
+      Object.assign(block, { tabIndex: 0, role: 'button', ariaLabel: detail, onfocus: show, onclick: show,
+        onkeydown: (event) => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(); }
+        } });
+      block.append(el('b', Number.isInteger(value) ? '' : 'fraction', { textContent: label }));
+      block.style[vertical ? 'top' : 'left'] = from / 14.4 + '%';
+      block.style[vertical ? 'height' : 'width'] = (until - from) / 14.4 + '%';
+      // Reserve most of the color range for 18–22 °C, with gentler slopes at either end.
+      const strength = value < 18 ? 16 - (18 - value) * 0.8 :
+        value > 22 ? 72 + (value - 22) * 2 : 16 + (value - 18) * 14;
+      block.style.backgroundColor = 'color-mix(in srgb, var(--color) ' + strength + '%, transparent)';
+      blocks.append(block);
+    });
+    return blocks;
+  }
+
+  // The program before midnight can differ even for days with identical start times.
+  // Leave the first interval empty if the previous day hasn't been reported.
+  function timeline(d, days, selected, rows) {
+    const root = el('div', 'timeline day');
+    if (!rows?.length) return root;
+    const starts = new Map();
+    for (const day of selected) {
+      const start = midnight(days, day, selected, rows);
+      if (!starts.has(start)) starts.set(start, []);
+      starts.get(start).push(day);
+    }
+    if (!starts.size) starts.set(undefined, []);
+    const info = weekLabel('', 'slot-info');
+    info.role = 'status';
+    const split = starts.size > 1;
+    root.classList.toggle('split', split);
+    for (const [start, group] of starts) {
+      const label = split ? dayNames(group) : '';
+      if (split) root.append(weekLabel(label));
+      root.append(temperatureBlocks(d, rows, start, label, info));
+    }
+    const times = el('div', 'times');
+    for (const hour of [0, 6, 12, 18, 24]) {
+      const tick = el('span', '', { textContent: String(hour).padStart(2, '0') + ':00' });
+      tick.style.left = hour / 24 * 100 + '%';
+      times.append(tick);
+    }
+    root.append(times, info);
+    trackSlots(root, true);
+    const clear = () => {
+      root.querySelector('.selected')?.classList.remove('selected');
+      info.textContent = '';
+    };
+    root.onfocusout = clear;
+    root.onpointerleave = clear;
+    return root;
+  }
+
+  function weekViewer(dialog, d) {
+    const root = weekRoot(d);
+    const t = d.text;
+    let previous;
+    const update = (now) => {
+      const days = readWeek(now);
+      const auto = now.climate.state === 'auto';
+      const signature = JSON.stringify([auto, days]);
+      if (previous === signature) return;
+      previous = signature;
+      const empty = days.every((day) => !day.rows);
+      const grid = el('div', empty ? 'calendar empty' : 'calendar');
+      const info = weekLabel(empty ? '' : t.slotHint, 'slot-info hint');
+      info.role = 'status';
+      grid.append(el('div'));
+      for (const day of days) grid.append(el('div', '', { textContent: day.short.slice(0, 2), title: day.long }));
+      const hours = el('div', 'hours');
+      for (let h = 0; h <= 24; h += 3) hours.append(el('div', '', { textContent: String(h).padStart(2, '0') }));
+      grid.append(hours);
+      trackSlots(grid);
+      for (const day of days) {
+        const start = midnight(days, day);
+        if (day.rows || (day.writable && start != null)) {
+          grid.append(temperatureBlocks(now, day.rows || [], start, day.long, info, true));
+        } else {
+          const column = el('div', 'blocks');
+          column.append(el('span', 'missing', { textContent: day.writable ? '–' : '!', title: day.writable ? t.emptyWeek : t.unreadable }));
+          grid.append(column);
+        }
+      }
+      root.replaceChildren(grid, info);
+      if (!auto) {
+        const warning = el('ha-alert', '', { alertType: 'warning' });
+        const mode = now.hass.formatEntityState(now.climate, 'auto');
+        warning.append(el('strong', '', { textContent: t.inactiveWeek }), el('br'),
+          t.followWeek.replace('{mode}', t.mode).replace('{auto}', mode));
+        root.prepend(warning);
+      }
+      const unavailable = days.filter((day) => !day.writable);
+      if (unavailable.length) root.append(weekLabel(dayNames(unavailable) + ' · ' + t.unreadable, 'warning'));
+      if (empty && !unavailable.length) root.append(weekLabel(t.emptyWeek));
+      if (days.some((day) => !day.rows)) root.append(weekLabel(t.needWeek));
+      if (days.some((day) => day.writable)) {
+        root.append(weekButton(t.editWeek, () => dialog._openPage(editWeek(dialog, dialog._d), () => t.editWeek), 'primary'));
+      }
+    };
+    return { rows: [{ root, update }] };
+  }
+
+  function importSources(hass, destination) {
+    const sources = new Map();
+    const current = hass.entities[destination]?.device_id;
+    for (const [id, entry] of Object.entries(hass.entities)) {
+      if (!id.startsWith('climate.') || entry.hidden || entry.device_id === current ||
+          !isBoschWeek(hass.devices[entry.device_id]) || !isKnown(hass.states[id])) continue;
+      const ids = functionsOf(hass, id);
+      const days = readWeek({ language: hass.language, get: (key) => hass.states[ids[key]] });
+      if (days.every((day) => day.writable && day.rows)) {
+        sources.set(id, { name: hass.states[id].attributes.friendly_name || id, days });
+      }
+    }
+    return sources;
+  }
+
+  function importDialog(dialog, apply) {
+    const t = dialog._d.text;
+    const modal = el('ha-dialog', 'week-import', { type: 'alert', open: true, width: 'small', headerTitle: t.importWeek });
+    const picker = el('select', '', { ariaLabel: t.entity });
+    const notice = el('ha-alert', '', { alertType: 'info' });
+    const actions = el('footer', '', { slot: 'footer' });
+    const close = () => { modal.open = false; };
+    const accept = el('ha-button', '', { textContent: t.importDraft, onclick: () => {
+      const source = sources().get(picker.value);
+      if (!modal.open || !dialog._dialog.open) return;
+      if (!source) { update(); return; }
+      close();
+      apply(source.days);
+    } });
+    const sources = () => importSources(dialog._hass, dialog._d.climate.entity_id);
+    let lastChoices;
+    const update = () => {
+      const choices = sources();
+      const signature = JSON.stringify([...choices].map(([id, source]) => [id, source.name]));
+      if (signature === lastChoices) return;
+      lastChoices = signature;
+      const previous = picker.value;
+      picker.replaceChildren(new Option(t.entity, ''));
+      for (const [id, { name }] of choices) picker.add(new Option(name, id));
+      if (choices.has(previous)) picker.value = previous;
+      picker.disabled = !choices.size;
+      accept.disabled = !picker.value;
+      notice.textContent = choices.size ? t.importHint : t.noSource;
+    };
+    picker.onchange = () => { accept.disabled = !picker.value; };
+    actions.append(el('ha-button', '', { appearance: 'plain', textContent: t.cancelImport, onclick: close }), accept);
+    modal.append(picker, notice, actions);
+    modal.addEventListener('closed', () => modal.remove(), { once: true });
+    dialog.shadowRoot.append(modal);
+    update();
+    return () => { if (modal.isConnected && modal.open) update(); };
+  }
+
+  // This page owns the draft. Leaving it discards all local assignments.
+  function editWeek(dialog, d) {
+    const t = d.text;
+    const root = weekRoot(d);
+    const original = readWeek(d);
+    const days = original.map((day) => ({ ...day }));
+    const missingAlert = el('ha-alert', '', { alertType: 'warning', hidden: true });
+    const status = weekLabel('');
+    status.role = 'status';
+    const save = weekButton(t.saveWeek, write, 'primary');
+    const pending = () => days.filter((day) => day.value !== original[day.index].value);
+    const unchanged = (day, now) => {
+      return dialog._d.boschWeek && !dialog._d.gone && now.writable && now.id === day.id && now.raw === day.raw;
+    };
+    const stillCurrent = (changed) => {
+      const current = readWeek(dialog._d);
+      return changed.every((day) => unchanged(day, current[day.index]));
+    };
+    let refreshImport;
+    let busy = false;
+    let checkReport;
+    const update = () => {
+      if (busy) { checkReport?.(); return; }
+      refreshImport?.();
+      const changed = pending();
+      const missing = days.filter((day) => !day.rows);
+      const stale = !stillCurrent(days);
+      save.disabled = !changed.length || !!missing.length || stale;
+      missingAlert.hidden = !missing.length;
+      missingAlert.textContent = t.missingWeek.replace('{days}', dayNames(missing));
+      status.hidden = !!missing.length;
+      status.className = stale ? 'failure' : 'hint';
+      status.textContent = stale ? t.stale :
+        changed.length ? t.changesFor + ' · ' + dayNames(changed) : t.sameWeek;
+    };
+    const open = (group) => {
+      const apply = (targets, selected, rows) => {
+        for (const day of targets) {
+          day.rows = selected.has(day) ? rows : null;
+          day.value = day.rows && encodeWeek(day.rows);
+        }
+        dialog._goBack();
+        render();
+      };
+      dialog._openPage(weekEditor(dialog, d, days, original, group, apply), () => group.length ? t.editBlock : t.addBlock);
+    };
+    const render = () => {
+      const load = weekButton(t.importWeek, () => {
+        refreshImport = importDialog(dialog, (source) => {
+          if (!active() || busy) return;
+          for (const day of days) {
+            const { rows, value } = source[day.index];
+            Object.assign(day, { rows, value });
+          }
+          render();
+        });
+      });
+      load.disabled = days.some((day) => !day.writable);
+      root.replaceChildren(load);
+      const editable = days.filter((day) => day.writable);
+      const free = editable.filter((day) => !day.rows);
+      for (const group of groupWeek(editable.filter((day) => day.rows))) {
+        const button = weekButton(dayNames(group), () => open(group), 'group');
+        button.append(el('ha-icon', '', { icon: 'mdi:chevron-right' }));
+        root.append(button, timeline(d, days, group, group[0].rows), el('hr'));
+      }
+      if (free.length) root.append(weekLabel(t.freeDays + ' · ' + dayNames(free)), weekButton(t.addBlock, () => open([])));
+      const unavailable = days.filter((day) => !day.writable);
+      if (unavailable.length) root.append(weekLabel(dayNames(unavailable) + ' · ' + t.unreadable, 'warning'));
+      if (pending().some((day) => !original[day.index].rows)) root.append(weekLabel(t.blank, 'warning'));
+      root.append(status, missingAlert, save);
+      update();
+    };
+    render();
+    // Wait for the heater to report each changed day before sending another.
+    const active = () => root.isConnected && dialog._views.at(-1)?.nodes[0].contains(root);
+    async function write() {
+      if (busy || save.disabled || !active() || !stillCurrent(days) || days.some((day) => !day.rows?.length)) return;
+      busy = save.disabled = true;
+      for (const button of root.querySelectorAll('button')) button.disabled = true;
+      const confirmed = [];
+      for (const day of pending()) {
+        if (!active()) return;
+        status.textContent = t.keepOpen;
+        save.textContent = day.long + ' …';
+        try {
+          if (!stillCurrent([day])) throw new Error();
+          const expected = day.value;
+          await dialog._hass.callService('text', 'set_value', { entity_id: day.id, value: expected });
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(reject, 30000);
+            checkReport = () => {
+              const now = readWeek(dialog._d)[day.index];
+              if (now.id === day.id && now.value === expected) {
+                clearTimeout(timeout);
+                resolve();
+              }
+            };
+            checkReport();
+          });
+          confirmed.push(day.short);
+        } catch {
+          save.textContent = t.unconfirmed;
+          status.className = 'failure';
+          status.textContent = [confirmed.length && t.confirmed + ' · ' + confirmed.join(', '), day.long + ' · ' + t.unconfirmed].filter(Boolean).join(' — ');
+          return;
+        } finally {
+          checkReport = undefined;
+        }
+      }
+      if (active()) dialog._goBack();
+    }
+    return { rows: [{ root, update }] };
+  }
+
+  function weekEditor(dialog, d, days, original, group, apply) {
+    const t = d.text;
+    const root = weekRoot(d);
+    const selected = new Set(group);
+    const picker = el('div', 'days');
+    const changes = el('div', 'week');
+    const add = weekButton('+ ' + t.addTime, () => addRow('', 20));
+    const message = weekLabel('');
+    const preview = el('div', 'block-preview');
+    message.role = 'status';
+    const done = weekButton(t.saveBlock, () => {
+      const proposed = selected.size ? parseWeek(encodeWeek(values())) : null;
+      const targets = changed(proposed, days);
+      if (!targets.length) return;
+      apply(targets, selected, proposed);
+    }, 'primary');
+    const values = () => [...changes.children].map((row) => row.read());
+    const changed = (proposed, baseline) => {
+      if (selected.size && !proposed) return [];
+      const value = proposed && encodeWeek(proposed);
+      return days.filter((day) => {
+        if (!selected.has(day) && !group.includes(day)) return false;
+        return baseline[day.index].value !== (selected.has(day) ? value : null);
+      });
+    };
+    const validate = () => {
+      const rows = values();
+      add.disabled = rows.length >= 10;
+      const duplicate = rows.some(({ time }, i) => time && rows.slice(0, i).some((other) => other.time === time));
+      const complete = rows.filter((row) => row.time);
+      const proposed = parseWeek(encodeWeek(complete));
+      const previewDays = days.map((day) => group.includes(day) && !selected.has(day) ? { ...day, rows: null } : day);
+      const graph = timeline(d, previewDays, days.filter((day) => selected.has(day)), proposed);
+      preview.replaceChildren(...(graph.childElementCount ? [el('hr'), graph] : []));
+      // Show differences from the heater even when this block was already saved in the draft.
+      const valid = complete.length === rows.length && proposed;
+      const targets = changed(valid, original);
+      message.textContent = !selected.size && group.length ? t.freeDays + ' · ' + dayNames(group) : duplicate ? t.duplicate : !selected.size ? t.chooseDays :
+        !rows.length || rows.some((row) => !row.time) ? t.addTime : targets.length ? t.changesFor + ' · ' + dayNames(targets) : t.sameWeek;
+      message.className = duplicate ? 'failure' : 'hint';
+      done.disabled = !changed(valid, days).length;
+    };
+    for (const day of days) {
+      const button = weekButton(day.short.slice(0, 2), () => {
+        if (selected.has(day)) selected.delete(day);
+        else selected.add(day);
+        button.ariaPressed = String(selected.has(day));
+        validate();
+      });
+      button.ariaLabel = day.long;
+      button.ariaPressed = String(selected.has(day));
+      const taken = day.writable && !!day.rows && !group.includes(day);
+      button.disabled = !day.writable || taken;
+      if (taken) {
+        button.classList.add('taken');
+        button.ariaDescription = t.taken;
+      }
+      picker.append(button);
+    }
+    function addRow(time, value) {
+      const row = el('div', 'change');
+      const input = el('input', '', { type: 'time', value: time, required: true, ariaLabel: t.startTime, oninput: validate });
+      const target = el('ha-control-number-buttons', '', { min: 5, max: 30, step: 0.5, unit: '°C', value, locale: d.hass.locale,
+        formatOptions: { maximumFractionDigits: 1 } });
+      target.addEventListener('value-changed', (event) => {
+        target.value = Math.round(event.detail.value * 2) / 2;
+        validate();
+      });
+      const remove = weekButton('', () => { row.remove(); validate(); add.focus(); }, 'remove');
+      remove.ariaLabel = t.removeTime;
+      remove.append(el('ha-icon', '', { icon: 'mdi:close' }));
+      row.read = () => ({ time: input.value, value: target.value });
+      row.append(input, target, remove);
+      changes.append(row);
+      validate();
+      if (!time && input.isConnected) input.focus();
+    }
+    const headings = el('div', 'change');
+    headings.append(weekLabel(t.startTime), weekLabel(t.target));
+    root.append(weekLabel(t.chooseDays), picker);
+    if (picker.querySelector('.taken')) {
+      const hint = weekLabel(t.taken);
+      hint.append(el('br'), t.moveDay);
+      root.append(hint);
+    }
+    root.append(el('hr'), headings, changes, add, preview, weekLabel(t.carry), el('hr'), message, done);
+    for (const row of group[0]?.rows || [{ time: '', value: 20 }]) addRow(row.time, row.value);
+    return { rows: [{ root }] };
+  }
+
+  const STYLE = `${BASE_STYLE} ${WEEK_STYLE}
     /* Another card inside the pop-up, without a frame of its own. */
     .scheduler { margin: 0 -16px; --ha-card-border-width: 0; --ha-card-box-shadow: none; --ha-card-background: transparent; }
     /* What the schedules plan for today. */
@@ -1041,7 +1747,37 @@
       controls: 'Controls', display: 'Display', childLock: 'Child lock', windowMode: 'Pause heating now', windowModeHint: 'to air the room', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
       offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
       adapt: { none: 'Not done yet', ready_to_calibrate: 'Needed', calibration_in_progress: 'Running', error: 'Failed', success: 'Done' }, battery: 'Battery',
-      changed: 'Target last set', sources: { manual: 'on the heater', schedule: 'by its own schedule', externally: 'by Home Assistant' }, weekly: 'Schedule stored in the heater', weeklyHint: 'Used in Auto mode',
+      changed: 'Target last set', sources: { manual: 'on the heater', schedule: 'by its own schedule', externally: 'by Home Assistant' },
+      weekly: 'Heater schedule',
+      inactiveWeek: 'Schedule inactive', followWeek: 'Set {mode} to {auto} to follow this schedule.',
+      slotHint: 'Tap or drag to see details.',
+      importWeek: 'Import from another heater', importDraft: 'Import', cancelImport: 'Cancel',
+      importHint: 'Choose a Bosch Radiator Thermostat II. Import replaces your draft only.',
+      noSource: 'No other compatible heater has a complete schedule.',
+      missingWeek: 'To save, add a schedule for {days}.',
+      editWeek: 'Edit schedule',
+      addBlock: 'Add block',
+      editBlock: 'Edit block',
+      taken: 'Crossed-out days belong to another block.',
+      freeDays: 'Unassigned',
+      moveDay: 'To move a day, deselect it in its current block first.',
+      saveBlock: 'Save block', emptyWeek: 'No schedule reported', everyDay: 'Every day',
+      carry: 'Each target stays until the next change, even across days.',
+      blank: 'No times reported. Saving replaces any schedule on these days.',
+      unreadable: 'Unavailable or invalid schedule',
+      needWeek: 'Set all seven days before using Auto.',
+      chooseDays: 'Apply to',
+      startTime: 'Start time',
+      addTime: 'Add time',
+      removeTime: 'Remove time',
+      duplicate: 'Use each time only once.',
+      changesFor: 'Changes for',
+      keepOpen: 'Keep this page open while saving.',
+      sameWeek: 'No changes',
+      saveWeek: 'Save to heater',
+      stale: 'Schedule changed or unavailable. Reopen the editor.',
+      confirmed: 'Confirmed',
+      unconfirmed: 'Not confirmed. Check the week before retrying.', weeklyHint: 'Used in Auto mode',
       popup: 'Pop-up', showBar: 'Schedule bar', showGraph: 'Temperature graph', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons',
       content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open',
       why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
@@ -1051,7 +1787,37 @@
       controls: 'Bedienung', display: 'Display', childLock: 'Kindersicherung', windowMode: 'Heizen jetzt pausieren', windowModeHint: 'zum Lüften', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
       offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
       adapt: { none: 'Noch nicht erfolgt', ready_to_calibrate: 'Nötig', calibration_in_progress: 'Läuft', error: 'Fehlgeschlagen', success: 'Erledigt' }, battery: 'Batterie',
-      changed: 'Ziel zuletzt gesetzt', sources: { manual: 'am Thermostat', schedule: 'vom eigenen Zeitplan', externally: 'von Home Assistant' }, weekly: 'Zeitplan im Thermostat', weeklyHint: 'Gilt im Modus Auto',
+      changed: 'Ziel zuletzt gesetzt', sources: { manual: 'am Thermostat', schedule: 'vom eigenen Zeitplan', externally: 'von Home Assistant' },
+      weekly: 'Heizplan',
+      inactiveWeek: 'Heizplan inaktiv', followWeek: 'Stelle {mode} auf {auto}, um den Heizplan zu nutzen.',
+      slotHint: 'Für Details tippen oder ziehen.',
+      importWeek: 'Von anderer Heizung importieren', importDraft: 'Importieren', cancelImport: 'Abbrechen',
+      importHint: 'Wähle ein Bosch Heizkörper-Thermostat II. Der Import ersetzt nur deinen Entwurf.',
+      noSource: 'Keine andere passende Heizung hat einen vollständigen Heizplan.',
+      missingWeek: 'Zum Speichern fehlt der Heizplan für {days}.',
+      editWeek: 'Heizplan bearbeiten',
+      addBlock: 'Block hinzufügen',
+      editBlock: 'Block bearbeiten',
+      taken: 'Durchgestrichene Tage gehören zu einem anderen Block.',
+      freeDays: 'Nicht zugewiesen',
+      moveDay: 'Um einen Tag zu verschieben, wähle ihn zuerst in seinem Block ab.',
+      saveBlock: 'Block speichern', emptyWeek: 'Kein Heizplan gemeldet', everyDay: 'Jeden Tag',
+      carry: 'Jede Temperatur gilt bis zur nächsten Änderung, auch über mehrere Tage.',
+      blank: 'Keine Zeiten gemeldet. Speichern ersetzt bestehende Pläne dieser Tage.',
+      unreadable: 'Nicht verfügbar oder ungültiger Plan',
+      needWeek: 'Vor dem Automatikbetrieb alle sieben Tage einrichten.',
+      chooseDays: 'Anwenden auf',
+      startTime: 'Startzeit',
+      addTime: 'Zeit hinzufügen',
+      removeTime: 'Zeit entfernen',
+      duplicate: 'Jede Uhrzeit nur einmal verwenden.',
+      changesFor: 'Änderungen für',
+      keepOpen: 'Diese Seite beim Speichern geöffnet lassen.',
+      sameWeek: 'Keine Änderungen',
+      saveWeek: 'Im Thermostat speichern',
+      stale: 'Plan geändert oder nicht verfügbar. Editor erneut öffnen.',
+      confirmed: 'Bestätigt',
+      unconfirmed: 'Nicht bestätigt. Vor erneutem Versuch die Woche prüfen.', weeklyHint: 'Gilt im Modus Auto',
       popup: 'Pop-up', showBar: 'Zeitplan-Balken', showGraph: 'Temperaturverlauf', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten',
       content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen',
       why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
@@ -1061,7 +1827,37 @@
       controls: 'Controles', display: 'Pantalla', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción ahora', windowModeHint: 'para ventilar', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
       offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
       adapt: { none: 'Sin hacer', ready_to_calibrate: 'Necesaria', calibration_in_progress: 'En curso', error: 'Fallida', success: 'Hecha' }, battery: 'Batería',
-      changed: 'Último ajuste', sources: { manual: 'en el termostato', schedule: 'por su propio horario', externally: 'por Home Assistant' }, weekly: 'Horario guardado en el termostato', weeklyHint: 'Se usa en modo Auto',
+      changed: 'Último ajuste', sources: { manual: 'en el termostato', schedule: 'por su propio horario', externally: 'por Home Assistant' },
+      weekly: 'Horario de calefacción',
+      inactiveWeek: 'Horario inactivo', followWeek: 'Cambia {mode} a {auto} para seguir este horario.',
+      slotHint: 'Toca o arrastra para ver detalles.',
+      importWeek: 'Importar de otro radiador', importDraft: 'Importar', cancelImport: 'Cancelar',
+      importHint: 'Elige un termostato de radiador Bosch II. Solo se sustituirá el borrador.',
+      noSource: 'Ningún otro radiador compatible tiene un horario completo.',
+      missingWeek: 'Para guardar, añade un horario para {days}.',
+      editWeek: 'Editar horario',
+      addBlock: 'Añadir bloque',
+      editBlock: 'Editar bloque',
+      taken: 'Los días tachados pertenecen a otro bloque.',
+      freeDays: 'Sin asignar',
+      moveDay: 'Para mover un día, desmárcalo primero en su bloque.',
+      saveBlock: 'Guardar bloque', emptyWeek: 'Sin horario registrado', everyDay: 'Todos los días',
+      carry: 'La temperatura se mantiene hasta el próximo cambio, incluso de un día a otro.',
+      blank: 'Sin horas registradas. Al guardar se sustituirán los horarios de esos días.',
+      unreadable: 'Horario no disponible o inválido',
+      needWeek: 'Configura los siete días antes de usar el modo automático.',
+      chooseDays: 'Aplicar a',
+      startTime: 'Inicio',
+      addTime: 'Añadir hora',
+      removeTime: 'Quitar hora',
+      duplicate: 'No repitas la misma hora.',
+      changesFor: 'Cambios para',
+      keepOpen: 'Mantén esta página abierta mientras se guarda.',
+      sameWeek: 'Sin cambios',
+      saveWeek: 'Guardar en el termostato',
+      stale: 'Horario cambiado o no disponible. Vuelve a abrir el editor.',
+      confirmed: 'Confirmado',
+      unconfirmed: 'Sin confirmar. Revisa la semana antes de reintentar.', weeklyHint: 'Se usa en modo Auto',
       popup: 'Ventana emergente', showBar: 'Barra del horario', showGraph: 'Gráfico de temperatura', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones',
       content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta',
       why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
@@ -1071,7 +1867,37 @@
       controls: 'Commandes', display: 'Écran', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'maintenant, pour aérer', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
       offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
       adapt: { none: 'Pas encore fait', ready_to_calibrate: 'Nécessaire', calibration_in_progress: 'En cours', error: 'Échoué', success: 'Fait' }, battery: 'Batterie',
-      changed: 'Dernier réglage', sources: { manual: 'sur le thermostat', schedule: 'par son programme', externally: 'par Home Assistant' }, weekly: 'Programme dans le thermostat', weeklyHint: 'Utilisé en mode Auto',
+      changed: 'Dernier réglage', sources: { manual: 'sur le thermostat', schedule: 'par son programme', externally: 'par Home Assistant' },
+      weekly: 'Programme de chauffage',
+      inactiveWeek: 'Programme inactif', followWeek: 'Réglez {mode} sur {auto} pour suivre ce programme.',
+      slotHint: 'Touchez ou faites glisser pour voir les détails.',
+      importWeek: 'Importer depuis un autre radiateur', importDraft: 'Importer', cancelImport: 'Annuler',
+      importHint: 'Choisissez un thermostat de radiateur Bosch II. Seul le brouillon sera remplacé.',
+      noSource: 'Aucun autre radiateur compatible n’a de programme complet.',
+      missingWeek: 'Pour enregistrer, ajoutez un programme pour {days}.',
+      editWeek: 'Modifier le programme',
+      addBlock: 'Ajouter un bloc',
+      editBlock: 'Modifier le bloc',
+      taken: 'Les jours barrés appartiennent à un autre bloc.',
+      freeDays: 'Non attribués',
+      moveDay: 'Pour déplacer un jour, désélectionnez-le d’abord dans son bloc.',
+      saveBlock: 'Enregistrer le bloc', emptyWeek: 'Aucun programme signalé', everyDay: 'Tous les jours',
+      carry: 'La consigne reste active jusqu’au prochain changement, même d’un jour à l’autre.',
+      blank: 'Aucun horaire reçu. Enregistrer remplacera les programmes de ces jours.',
+      unreadable: 'Programme indisponible ou incorrect',
+      needWeek: 'Réglez les sept jours avant de passer en mode automatique.',
+      chooseDays: 'Appliquer à',
+      startTime: 'Début',
+      addTime: 'Ajouter une heure',
+      removeTime: 'Supprimer cette heure',
+      duplicate: 'Utilisez chaque heure une seule fois.',
+      changesFor: 'Modifications pour',
+      keepOpen: 'Gardez cette page ouverte pendant l’enregistrement.',
+      sameWeek: 'Aucun changement',
+      saveWeek: 'Enregistrer sur le thermostat',
+      stale: 'Programme modifié ou indisponible. Rouvrez l’éditeur.',
+      confirmed: 'Confirmé',
+      unconfirmed: 'Non confirmé. Vérifiez la semaine avant de réessayer.', weeklyHint: 'Utilisé en mode Auto',
       popup: 'Fenêtre contextuelle', showBar: 'Barre du programme', showGraph: 'Graphique de température', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons',
       content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte',
       why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
@@ -1081,7 +1907,37 @@
       controls: 'Comandi', display: 'Schermo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'subito, per arieggiare', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
       offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
       adapt: { none: 'Non ancora fatta', ready_to_calibrate: 'Necessaria', calibration_in_progress: 'In corso', error: 'Non riuscita', success: 'Fatta' }, battery: 'Batteria',
-      changed: 'Ultima impostazione', sources: { manual: 'sul termostato', schedule: 'dal suo programma', externally: 'da Home Assistant' }, weekly: 'Programma nel termostato', weeklyHint: 'Usato in modalità Auto',
+      changed: 'Ultima impostazione', sources: { manual: 'sul termostato', schedule: 'dal suo programma', externally: 'da Home Assistant' },
+      weekly: 'Programma di riscaldamento',
+      inactiveWeek: 'Programma inattivo', followWeek: 'Imposta {mode} su {auto} per seguire il programma.',
+      slotHint: 'Tocca o trascina per i dettagli.',
+      importWeek: 'Importa da un altro radiatore', importDraft: 'Importa', cancelImport: 'Annulla',
+      importHint: 'Scegli un termostato per radiatore Bosch II. Verrà sostituita solo la bozza.',
+      noSource: 'Nessun altro radiatore compatibile ha un programma completo.',
+      missingWeek: 'Per salvare, aggiungi un programma per {days}.',
+      editWeek: 'Modifica programma',
+      addBlock: 'Aggiungi blocco',
+      editBlock: 'Modifica blocco',
+      taken: 'I giorni barrati appartengono a un altro blocco.',
+      freeDays: 'Non assegnati',
+      moveDay: 'Per spostare un giorno, deselezionalo prima nel suo blocco.',
+      saveBlock: 'Salva blocco', emptyWeek: 'Nessun programma segnalato', everyDay: 'Ogni giorno',
+      carry: 'La temperatura resta fino alla modifica successiva, anche da un giorno all’altro.',
+      blank: 'Nessun orario ricevuto. Il salvataggio sostituisce i programmi di questi giorni.',
+      unreadable: 'Programma non disponibile o non valido',
+      needWeek: 'Imposta tutti i sette giorni prima di usare la modalità automatica.',
+      chooseDays: 'Applica a',
+      startTime: 'Inizio',
+      addTime: 'Aggiungi orario',
+      removeTime: 'Rimuovi orario',
+      duplicate: 'Usa ogni orario una sola volta.',
+      changesFor: 'Modifiche per',
+      keepOpen: 'Tieni aperta questa pagina durante il salvataggio.',
+      sameWeek: 'Nessuna modifica',
+      saveWeek: 'Salva nel termostato',
+      stale: 'Programma cambiato o non disponibile. Riapri l’editor.',
+      confirmed: 'Confermato',
+      unconfirmed: 'Non confermato. Controlla la settimana prima di riprovare.', weeklyHint: 'Usato in modalità Auto',
       popup: 'Finestra popup', showBar: 'Barra del programma', showGraph: 'Grafico della temperatura', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti',
       content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta',
       why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
@@ -1091,7 +1947,37 @@
       controls: 'Bediening', display: 'Scherm', childLock: 'Kinderslot', windowMode: 'Verwarmen nu pauzeren', windowModeHint: 'om te luchten', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
       offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
       adapt: { none: 'Nog niet gedaan', ready_to_calibrate: 'Nodig', calibration_in_progress: 'Bezig', error: 'Mislukt', success: 'Klaar' }, battery: 'Batterij',
-      changed: 'Doel laatst ingesteld', sources: { manual: 'op de thermostaat', schedule: 'door eigen schema', externally: 'door Home Assistant' }, weekly: 'Schema in de thermostaat', weeklyHint: 'Gebruikt in de modus Auto',
+      changed: 'Doel laatst ingesteld', sources: { manual: 'op de thermostaat', schedule: 'door eigen schema', externally: 'door Home Assistant' },
+      weekly: 'Verwarmingsschema',
+      inactiveWeek: 'Schema inactief', followWeek: 'Zet {mode} op {auto} om dit schema te volgen.',
+      slotHint: 'Tik of sleep voor details.',
+      importWeek: 'Importeren van een andere verwarming', importDraft: 'Importeren', cancelImport: 'Annuleren',
+      importHint: 'Kies een Bosch Radiatorthermostaat II. Alleen je concept wordt vervangen.',
+      noSource: 'Geen andere geschikte verwarming heeft een volledig schema.',
+      missingWeek: 'Voeg een schema toe voor {days} om op te slaan.',
+      editWeek: 'Schema bewerken',
+      addBlock: 'Blok toevoegen',
+      editBlock: 'Blok bewerken',
+      taken: 'Doorgestreepte dagen horen bij een ander blok.',
+      freeDays: 'Niet toegewezen',
+      moveDay: 'Om een dag te verplaatsen, deselecteer je die eerst in het huidige blok.',
+      saveBlock: 'Blok opslaan', emptyWeek: 'Geen schema gemeld', everyDay: 'Elke dag',
+      carry: 'De temperatuur geldt tot de volgende wijziging, ook over meerdere dagen.',
+      blank: 'Geen tijden ontvangen. Opslaan vervangt bestaande schema’s voor deze dagen.',
+      unreadable: 'Schema niet beschikbaar of ongeldig',
+      needWeek: 'Stel alle zeven dagen in voor gebruik van de automatische modus.',
+      chooseDays: 'Toepassen op',
+      startTime: 'Starttijd',
+      addTime: 'Tijd toevoegen',
+      removeTime: 'Tijd verwijderen',
+      duplicate: 'Gebruik elke tijd maar één keer.',
+      changesFor: 'Wijzigingen voor',
+      keepOpen: 'Houd deze pagina open tijdens het opslaan.',
+      sameWeek: 'Geen wijzigingen',
+      saveWeek: 'Opslaan op thermostaat',
+      stale: 'Schema gewijzigd of niet beschikbaar. Open de editor opnieuw.',
+      confirmed: 'Bevestigd',
+      unconfirmed: 'Niet bevestigd. Controleer de week voordat je het opnieuw probeert.', weeklyHint: 'Gebruikt in de modus Auto',
       popup: 'Pop-up', showBar: 'Schemabalk', showGraph: 'Temperatuurgrafiek', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen',
       content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open',
       why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', howBoost: 'Zo werkt de boost', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
@@ -1207,7 +2093,7 @@
     const { device_id: device } = hass.entities[entity] || {};
     if (!device) return {};
     const ids = Object.values(hass.entities).filter((e) => e.device_id === device && !e.hidden).map((e) => e.entity_id).sort();
-    const key = ids.join();
+    const key = JSON.stringify([device, ids]);
     if (!known.has(key)) {
       known.set(key, {});
       hass.callWS({ type: 'config/entity_registry/get_entries', entity_ids: ids }).then((entries) => {
@@ -1223,19 +2109,17 @@
     return known.get(key);
   }
 
-  const temperature = (hass, language, value) => `${formatNumber(value, language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${hass.config.unit_system.temperature}`;
+  const temperature = (hass, value) => `${decimal(value, hass.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${hass.config.unit_system.temperature}`;
 
   // The times of a schedule are those of the home, wherever somebody looks at them.
-  function formatTime(hass, language, date, options = {}) {
-    const format = hass.locale.time_format;
-    return date.toLocaleTimeString(format === 'system' ? undefined : language, { hour: 'numeric', minute: '2-digit', timeZone: hass.config.time_zone, ...options,
-      ...(['12', '24'].includes(format) && { hourCycle: format === '12' ? 'h12' : 'h23' }) });
+  function formatTime(hass, date, options = {}) {
+    return clockTime(hass, date, { timeZone: hass.config.time_zone, ...options });
   }
 
   // Only the hour, as "6 PM" or "18:00".
-  function formatHour(hass, language, date, options) {
-    const full = formatTime(hass, language, date, options);
-    return /[^\d:.\s]/.test(full) ? formatTime(hass, language, date, { ...options, minute: undefined }) : full;
+  function formatHour(hass, date, options) {
+    const full = formatTime(hass, date, options);
+    return /[^\d:.\s]/.test(full) ? formatTime(hass, date, { ...options, minute: undefined }) : full;
   }
 
   // Whether a schedule applies today. The integration takes workdays from a sensor with this name, if there is one.
@@ -1247,7 +2131,7 @@
   }
 
   // Those of the Scheduler integration, which lists the heaters of each schedule.
-  function readSchedules(hass, entity, language, text) {
+  function readSchedules(hass, entity, text) {
     const found = Object.values(hass.states).filter(({ entity_id: id, attributes: a }) => id.startsWith('switch.')
       && Array.isArray(a.timeslots) && Array.isArray(a.actions) && [a.entities].flat().includes(entity)).map((st) => {
       const { timeslots, actions, next_slot: next, next_trigger: trigger, current_slot: current } = st.attributes;
@@ -1256,8 +2140,8 @@
         const off = data.hvac_mode === 'off' || service.endsWith('turn_off');
         const [hour, minute] = String(slot).split(':').map(Number);
         const [from, to] = String(slot).split(' - ').map((part) => { const [h, m] = part.split(':').map(Number); return h * 60 + m; });
-        return { from, to, off, degrees: off ? undefined : data.temperature, value: off ? text.off : data.temperature !== undefined ? temperature(hass, language, data.temperature) : '–',
-          time: Number.isFinite(minute) ? formatTime(hass, language, new Date(Date.UTC(2025, 0, 1, hour, minute)), { timeZone: 'UTC' }) : String(slot) };
+        return { from, to, off, degrees: off ? undefined : data.temperature, value: off ? text.off : data.temperature !== undefined ? temperature(hass, data.temperature) : '–',
+          time: Number.isFinite(minute) ? formatTime(hass, new Date(Date.UTC(2025, 0, 1, hour, minute)), { timeZone: 'UTC' }) : String(slot) };
       });
       const on = st.state !== 'off' && !isGone(st);
       const full = hass.formatEntityName(st, { type: 'entity' }) || st.attributes.friendly_name || st.entity_id;
@@ -1266,8 +2150,8 @@
       if (on && at && slots[next]) {
         const day = (date) => date.toLocaleDateString('en', { timeZone: hass.config.time_zone });
         const { value } = slots[next];
-        change = { at, text: day(at) === day(new Date()) ? text.at.replace('{v}', value).replace('{t}', formatTime(hass, language, at))
-          : `${value} · ${formatTime(hass, language, at, { weekday: 'short' })}` };
+        change = { at, text: day(at) === day(new Date()) ? text.at.replace('{v}', value).replace('{t}', formatTime(hass, at))
+          : `${value} · ${formatTime(hass, at, { weekday: 'short' })}` };
       }
       return { st, id: st.entity_id, on, slots, current: on ? current : undefined, change, name: full.split(': ').pop() };
     });
@@ -1278,17 +2162,25 @@
   // Sensors of the class "door" are only used if chosen: in a kitchen, that can be the one of the oven.
   function readWindows(hass, config) {
     const area = areaOf(hass, config.entity);
+    // Watch candidates in the room even before their state (and device class) arrives.
     const ids = config.windows ? [config.windows].flat()
-      : Object.values(hass.entities).filter((e) => area && !e.hidden && e.entity_id.startsWith('binary_sensor.') && hass.states[e.entity_id]
-        && ['window', 'opening'].includes(hass.states[e.entity_id].attributes.device_class) && areaOf(hass, e.entity_id) === area).map((e) => e.entity_id);
-    return { ids, open: ids.map((id) => hass.states[id]).filter(isOn) };
+      : Object.values(hass.entities).filter((e) => area && !e.hidden && e.entity_id.startsWith('binary_sensor.')
+        && areaOf(hass, e.entity_id) === area).map((e) => e.entity_id);
+    const open = ids.map((id) => hass.states[id]).filter((st) => isOn(st) &&
+      (config.windows || ['window', 'opening'].includes(st.attributes.device_class)));
+    return { ids, open };
+  }
+
+  function isBoschWeek(device) {
+    return device?.model_id === 'BTH-RA' ||
+      (device?.manufacturer === 'Bosch' && device.model === 'Radiator thermostat II');
   }
 
   function readHeater(hass, config) {
     const { states } = hass;
     const { entity } = config;
     const climate = states[entity];
-    if (!climate) return { error: `Entity not found: ${entity}` };
+    if (!climate) return { error: MISSING_ENTITY };
     const functions = functionsOf(hass, entity);
     const get = (key) => states[functions[key]];
     const language = hass.locale ? hass.locale.language : hass.language;
@@ -1306,7 +2198,9 @@
     if (boost && boost.active) boost.text = boost.left ? put(text.left, formatMinutes(boost.left, language)) : put(text.upTo, formatMinutes(5, language));
 
     const windows = readWindows(hass, config);
-    const schedules = readSchedules(hass, entity, language, text);
+    const schedules = readSchedules(hass, entity, text);
+    const device = hass.devices[hass.entities[entity]?.device_id];
+    const boschWeek = isBoschWeek(device);
     const weekly = DAYS.map((day) => get(`weekly_schedule_${day}`)).filter(Boolean);
     const adapt = get('valve_adapt_status');
     const fault = get('error_state');
@@ -1318,7 +2212,7 @@
 
     const problems = [];
     if (!gone) {
-      if (isKnown(fault) && fault.state && fault.state !== 'ok') problems.push({ st: fault, icon: 'mdi:alert-circle', name: text.fault, state: fault.state });
+      if (isKnown(fault) && fault.state && fault.state !== 'ok') problems.push({ st: fault, icon: 'mdi:alert-circle', name: text.fault, state: hass.formatEntityState(fault) });
       if (batteryLow) problems.push({ warning: true, st: battery || low, icon: 'mdi:battery-alert', name: text.batteries, short: text.batteryLow, state: batteryLevel === undefined ? '' : percent(batteryLevel) });
       // Without the calibration, the heater does not know how far to open the valve.
       if (adapt && ['ready_to_calibrate', 'error'].includes(adapt.state)) problems.push({ st: adapt, icon: 'mdi:valve', name: text.needsCalibration });
@@ -1326,18 +2220,23 @@
     }
     bySeverity(problems);
     const actionText = action && action !== 'idle' && action !== 'off' ? hass.formatEntityAttributeValue(climate, 'hvac_action') : undefined;
-    const roomText = Number.isFinite(room) ? temperature(hass, language, room) : undefined;
+    const roomText = Number.isFinite(room) ? temperature(hass, room) : undefined;
     const hot = on && (action ? ['heating', 'preheating'].includes(action) : climate.state === 'heat');
     const color = cssColor(config.color) || HEAT;
     return {
-      settings: Object.keys(functions).some((key) => key !== 'boost_heating'), hass, text, language, percent, climate, gone, on, action, actionText, roomText, target, hot, color, boost, windows, schedules, weekly, adapt, battery, pause, problems, get,
-      temperature: (value) => temperature(hass, language, value),
+      settings: !!(adapt && get('valve_adapt_process')) || ['child_lock', 'window_detection', 'local_temperature_calibration', 'displayed_temperature',
+        'display_brightness', 'display_switch_on_duration', 'display_orientation'].some((key) => get(key)),
+      device: !!adapt || ['battery', 'pi_heating_demand', 'remote_temperature', 'setpoint_change_source', 'automatic_valve_adapt',
+        'update', 'error_state'].some((key) => get(key)),
+      hass, text, language, percent, climate, gone, on, action, actionText, roomText, target, hot, color, boost, windows, schedules, weekly, boschWeek, adapt, battery, pause, problems, get,
+      temperature: (value) => temperature(hass, value),
       stateText: hass.formatEntityState(climate),
       active: hot || !!(boost && boost.active),
-      // A schedule in the heater that nobody has filled in is of no use, and neither is the mode for it.
-      modes: (climate.attributes.hvac_modes || []).filter((mode) => mode !== 'auto' || !weekly.length || climate.state === 'auto' || weekly.some((st) => isKnown(st) && st.state)),
+      modes: climate.attributes.hvac_modes || [],
       name: nameFor(hass, climate, config),
-      ids: [entity, ...Object.values(functions), timerOf(entity), `script.${SCRIPT}`, ...windows.ids, ...schedules.list.map((s) => s.id)],
+      structure: JSON.stringify([functions, Object.values(functions).filter((id) => states[id]), schedules.list.map((s) => s.id), climate.attributes.supported_features]),
+      ids: [entity, 'binary_sensor.workday_sensor', ...Object.values(functions), timerOf(entity), `script.${SCRIPT}`, ...windows.ids,
+        ...schedules.list.map((s) => s.id), ...Object.keys(hass.entities).filter((id) => id.startsWith('switch.') && !states[id])],
     };
   }
 
@@ -1383,7 +2282,7 @@
       // Without the script, only what the heater can do by itself.
       const list = !boost ? [] : boost.active ? [[text.stop, () => (boost.left ? run({ stop: true }) : press(false)), 'mdi:stop']]
         : boost.ready ? timesOf(config).map((minutes) => [formatMinutes(minutes, language), () => run({ minutes })]) : [[formatMinutes(5, language), () => press(true)]];
-      const key = JSON.stringify([list, !!(boost && boost.active), id]);
+      const key = JSON.stringify([list, boost?.button.entity_id, !!boost?.left, id]);
       if (key !== this.key) {
         this.key = key;
         this.root.replaceChildren(...list.map(([label, onclick, icon]) => {
@@ -1419,8 +2318,9 @@
     disconnectedCallback() { watchers.delete(this); }
 
     refresh() {
-      if (!this._config || !this._hass || !this._entity) return;
+      if (!this._config || !this._hass || !this._entity) { this.hidden = true; return; }
       const d = this._d = readHeater(this._hass, { entity: this._entity, color: this._color });
+      this.hidden = !!d.error;
       if (d.error) return;
       if (!this._control) {
         this._control = new BoostControl((domain, service, data) => {
@@ -1461,7 +2361,7 @@
       this.root.append(this.title, this.blocks, below);
     }
 
-    update({ hass, text, language, color, schedules }) {
+    update({ hass, text, color, schedules }) {
       const slots = schedules.list.filter((s) => s.on && isToday(hass, s.st)).flatMap((s) => s.slots).filter((s) => Number.isFinite(s.from)).sort((a, b) => a.from - b.from);
       this.root.hidden = !slots.length;
       if (!slots.length) return;
@@ -1479,7 +2379,7 @@
         const current = slot.from <= now && now < end;
         const share = ((end - slot.from) / DAY_MINUTES) * 100;
         const known = Number.isFinite(slot.degrees);
-        const block = el('span', current ? 'current' : '', { textContent: share < (known ? 8 : 12) ? '' : known ? `${formatNumber(slot.degrees, language)}°` : slot.value });
+        const block = el('span', current ? 'current' : '', { textContent: share < (known ? 8 : 12) ? '' : known ? `${decimal(slot.degrees, hass.locale)}°` : slot.value });
         block.style.left = `${(slot.from / DAY_MINUTES) * 100}%`;
         block.style.width = `${share}%`;
         // The warmer, the stronger.
@@ -1489,7 +2389,7 @@
       }));
       this.now.style.left = `${(now / DAY_MINUTES) * 100}%`;
       this.times.replaceChildren(...[0, 6, 12, 18, 24].map((hour) => {
-        const node = el('span', '', { textContent: formatHour(hass, language, new Date(Date.UTC(2025, 0, 1, hour)), { timeZone: 'UTC' }) });
+        const node = el('span', '', { textContent: formatHour(hass, new Date(Date.UTC(2025, 0, 1, hour)), { timeZone: 'UTC' }) });
         node.style.left = `${(hour / 24) * 100}%`;
         return node;
       }));
@@ -1583,7 +2483,7 @@
       if (!this.loaded) return;
       this.start = Date.now() - DAY;
       this.periods = this._periods(this.heater);
-      const { hass, language } = this.d;
+      const { hass } = this.d;
       // A target of a few minutes, such as with an open window, may leave the picture instead of flattening everything else.
       const lasted = new Map();
       for (const { target, from, to } of this.periods) lasted.set(target, (lasted.get(target) || 0) + to - from);
@@ -1649,7 +2549,7 @@
         ${bands.length ? `<path class="heating" clip-path="url(#heating)" d="${areas.join(' ')}"/>` : ''}
         <path class="target" d="${target}"/><path class="room" d="${lines.join(' ')}"/></svg>`;
       this.drawing.append(...marks.map((value) => {
-        const node = el('span', 'degrees', { textContent: `${formatNumber(value, language)}°` });
+        const node = el('span', 'degrees', { textContent: `${decimal(value, hass.locale)}°` });
         node.style.top = `${this.height(value)}px`;
         return node;
       }));
@@ -1662,7 +2562,7 @@
         const date = new Date(time);
         const part = (time - this.start) / DAY;
         if (Number(date.toLocaleTimeString('en-GB', { timeZone: hass.config.time_zone, hour: '2-digit' }).slice(0, 2)) % 6 || part < 0.06 || part > 0.97) continue;
-        const node = el('span', 'free', { textContent: formatHour(hass, language, date) });
+        const node = el('span', 'free', { textContent: formatHour(hass, date) });
         node.style.left = `${part * 100}%`;
         labels.push(node);
       }
@@ -1676,14 +2576,14 @@
       const value = this.at === undefined ? undefined : this.values[this.at];
       this.line.hidden = this.dot.hidden = value === undefined;
       if (value === undefined) { this.bubble.hide(); return; }
-      const { hass, text, language, temperature: degrees } = this.d;
+      const { hass, text, temperature: degrees } = this.d;
       const part = (this.at + 0.5) / STEPS;
       const { target, off } = this.periods.find(({ from, to }) => from <= part && part < to) || {};
       const { left, top, width } = this.plot.getBoundingClientRect();
       this.line.style.left = this.dot.style.left = `${part * 100}%`;
       this.dot.style.top = `${this.height(value)}px`;
       this.plot.ariaValueNow = String(this.at);
-      this.plot.ariaValueText = [formatTime(hass, language, new Date(this.start + part * DAY)), degrees(Math.round(value * 10) / 10),
+      this.plot.ariaValueText = [formatTime(hass, new Date(this.start + part * DAY)), degrees(Math.round(value * 10) / 10),
         off ? text.off : target !== undefined && `${text.target} ${degrees(target)}`].filter(Boolean).join(' · ');
       this.bubble.show(left + part * width, top, this.plot.ariaValueText);
     }
@@ -1710,8 +2610,14 @@
       this.dispatchEvent(new CustomEvent('hass-action', { detail: { config: { entity: this.params.config.entity, tap_action: action }, action: 'tap' }, bubbles: true, composed: true }));
     }
 
-    _pages({ text, settings, schedules }) {
-      return { settings: settings && [this._settingsPage, text.settings], schedule: schedules.list.length && [this._schedulePage, text.schedule] };
+    _heaterWeek(d) {
+      return d.boschWeek ? weekViewer(this, d) : this._weeklyPage(d);
+    }
+
+    _pages({ text, settings, device, schedules, weekly }) {
+      return { settings: settings && [this._settingsPage, text.settings], device: device && [this._devicePage, text.device],
+        weekly: weekly.length && [(now) => this._heaterWeek(now), text.weekly],
+        schedule: schedules.list.length && [this._schedulePage, text.schedule] };
     }
 
     _mainPage(d) {
@@ -1723,7 +2629,13 @@
         name: text.target, icon: now.on || now.gone ? 'mdi:radiator' : 'mdi:radiator-off', color: now.active ? now.color : OFF,
         state: now.gone ? now.stateText : [isOn(now.pause) ? text.paused : now.on ? now.actionText : now.stateText, now.roomText], control: { id } })));
       if (d.modes.length > 1) {
-        const choose = (mode) => this._call('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: mode });
+        const choose = (mode) => {
+          const now = this._d;
+          if (mode === 'auto' && now.boschWeek && now.weekly.length && readWeek(now).some((day) => !day.rows)) {
+            this._act({ action: 'perform-action', perform_action: 'climate.set_hvac_mode', target: { entity_id: id },
+              data: { hvac_mode: mode }, confirmation: { text: text.needWeek } });
+          } else this._call('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: mode });
+        };
         const many = d.modes.length > 4;
         list.push(this._row({ control: many ? new Menu(choose) : new Choice(choose), onInfo: { tap: () => this._openDetails(id) } }, (now) => ({
           name: text.mode, icon: MODE_ICONS[now.climate.state] || 'mdi:thermostat', color: now.on ? now.color : OFF,
@@ -1735,16 +2647,21 @@
           name: text.boost, icon: 'mdi:heat-wave', color: now.boost && now.boost.active ? now.color : OFF, state: now.boost && now.boost.text, control: { d: now, config: this.params.config } })));
       }
       list.push({ root: el('hr') });
+      if (d.weekly.length) {
+        list.push(this._link(text.weekly, (now) => this._heaterWeek(now), (now) => ({
+          name: text.weekly, icon: 'mdi:calendar-week', state: weekStatus(now) })));
+      }
       if (d.schedules.list.length) {
-        list.push(this._link(text.schedule, (now) => this._schedulePage(now), (now) => ({ name: text.schedule, icon: 'mdi:calendar-clock',
+        list.push(this._link(text.schedule, (now) => this._schedulePage(now), (now) => ({ name: d.weekly.length ? 'Scheduler' : text.schedule, icon: 'mdi:calendar-clock',
           color: now.schedules.next ? now.color : OFF, state: now.schedules.next ? now.schedules.next.text : text.off })));
       }
-      list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, () => ({ name: text.history, icon: 'mdi:chart-line' })));
-      if (d.settings) list.push(this._link(text.settings, (now) => this._settingsPage(now), (now) => ({ name: text.settings, icon: 'mdi:cog', color: 'var(--secondary-text-color)',
+      if (showHistory(d.hass, id)) list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, () => ({ name: d.hass.localize('ui.dialogs.more_info_control.history') || text.history, icon: 'mdi:chart-line' })));
+      if (d.settings) list.push(this._link(text.settings, (now) => this._settingsPage(now), () => ({ name: text.settings, icon: 'mdi:cog' })));
+      if (d.device) list.push(this._link(text.device, (now) => this._devicePage(now), (now) => ({ name: text.device, icon: 'mdi:information-outline',
         state: numberOf(now.battery) === undefined ? undefined : `${text.battery} ${now.percent(numberOf(now.battery))}` })));
       // Only to look at, so they are apart from the rows that open something.
       const { schedule_bar: bar, temperature_graph: graph } = this.params.config;
-      const pictures = [bar !== false && new DayBar(), graph !== false && new TemperatureGraph()].filter(Boolean);
+      const pictures = [bar !== false && new DayBar(), graph !== false && hasHistory(d.hass) && new TemperatureGraph()].filter(Boolean);
       const root = el('div', 'pictures');
       root.append(el('hr'), ...pictures.map((picture) => picture.root));
       list.push({ root, update: (now) => pictures.forEach((picture) => picture.update(now)) });
@@ -1758,11 +2675,11 @@
       for (const { id, name } of d.schedules.list) {
         list.push(this._line(id, new Switch((on) => this._call('switch', on ? 'turn_on' : 'turn_off', { entity_id: id }), 'mdi:calendar-check', 'mdi:calendar-remove'), (now) => {
           const s = find(now, id);
-          return s ? { name, state: s.change ? s.change.text : text.off, control: { value: s.on, gone: isGone(s.st) } } : { name, hidden: true, control: { gone: true } };
+          return s ? { name, icon: 'mdi:calendar-clock', state: s.change ? s.change.text : text.off, control: { value: s.on, gone: isGone(s.st) } } : { name, hidden: true, control: { gone: true } };
         }));
       }
       // Only the Scheduler card can edit a schedule, so without it there is nothing to open.
-      if (customElements.get(SCHEDULER_CARD)) list.push(this._link(text.editSchedules, (now) => this._editSchedulesPage(now), () => ({ name: text.editSchedules }), undefined, true));
+      if (customElements.get(SCHEDULER_CARD)) list.push(this._link(text.editSchedules, (now) => this._editSchedulesPage(now), () => ({ name: text.editSchedules, icon: 'mdi:calendar-edit' })));
       for (const { id, name } of d.schedules.list) {
         const table = el('div', 'slots');
         list.push(this._title(name), { root: table, update: (now) => {
@@ -1797,7 +2714,12 @@
     _settingsPage(d) {
       const { text } = d;
       const list = [];
-      const section = (title, rows) => { const found = rows.filter(Boolean); if (found.length) list.push(this._title(title), ...found); };
+      const section = (title, rows) => {
+        const found = rows.filter(Boolean);
+        if (!found.length) return;
+        if (list.length) list.push({ root: el('hr') });
+        list.push(this._title(title), ...found);
+      };
       const onOff = (key, on, off, name, hint) => d.get(key) && this._switchLine(d.get(key).entity_id, on, off, name, { state: hint });
       const number = (key, name, step) => d.get(key) && this._numberLine(key, name, step);
       const option = (key) => (value_) => this._call('select', 'select_option', { entity_id: d.get(key).entity_id, option: value_ });
@@ -1810,38 +2732,38 @@
         number('local_temperature_calibration', text.offset, 0.5),
       ]);
       section(text.display, [
-        d.get('displayed_temperature') && this._line(d.get('displayed_temperature').entity_id, new Choice(option('displayed_temperature')), (now) => ({ name: text.shows,
+        d.get('displayed_temperature') && this._line(d.get('displayed_temperature').entity_id, new Choice(option('displayed_temperature')), (now) => ({ name: text.shows, icon: 'mdi:thermometer',
           control: { value: now.get('displayed_temperature').state, gone: isGone(now.get('displayed_temperature')), options: [{ value: 'measured_temperature', label: text.room }, { value: 'set_temperature', label: text.target }] } })),
         number('display_brightness', text.brightness, 10),
         number('display_switch_on_duration', text.displayOff, 5),
         d.get('display_orientation') && this._line(d.get('display_orientation').entity_id,
           new Switch((on) => option('display_orientation')(on ? UPSIDE_DOWN : 'standard_arrangement'), 'mdi:rotate-3d-variant', 'mdi:format-vertical-align-top'),
-          (now) => ({ name: text.rotate, control: { value: now.get('display_orientation').state === UPSIDE_DOWN, gone: isGone(now.get('display_orientation')) } })),
+          (now) => ({ name: text.rotate, icon: 'mdi:rotate-3d-variant', control: { value: now.get('display_orientation').state === UPSIDE_DOWN, gone: isGone(now.get('display_orientation')) } })),
       ]);
-      // Only to look at, so on pages of their own.
-      const more = [
-        d.weekly.length && this._link(text.weekly, (now) => this._weeklyPage(now), () => ({ name: text.weekly }), undefined, true),
-        this._deviceRows(d).length && this._link(text.device, (now) => ({ lines: true, rows: this._deviceRows(now) }), (now) => ({ name: text.device,
-          state: numberOf(now.battery) === undefined ? undefined : `${text.battery} ${now.percent(numberOf(now.battery))}` }), undefined, true),
-      ].filter(Boolean);
-      if (more.length) list.push(...(list.length ? [{ root: el('hr') }] : []), ...more);
+      if (d.adapt && d.get('valve_adapt_process')) {
+        if (list.length) list.push({ root: el('hr') });
+        list.push(this._calibrationLine());
+      }
       return { lines: true, rows: list };
     }
 
-    _deviceRows(d) {
+    _devicePage(d) {
       const { text } = d;
-      const value = (key, name, read) => d.get(key) && this._line(d.get(key).entity_id, undefined, (now) => ({ name, value: isKnown(now.get(key)) && read ? read(now.get(key), now) : now.hass.formatEntityState(now.get(key)) }));
-      return [
+      const value = (key, name, read) => d.get(key) && this._line(d.get(key).entity_id, undefined, (now) => ({ name, icon: {
+        valve_adapt_status: 'mdi:tune', pi_heating_demand: 'mdi:valve', remote_temperature: 'mdi:thermometer', setpoint_change_source: 'mdi:history',
+        automatic_valve_adapt: 'mdi:valve-open', update: 'mdi:package-up', error_state: 'mdi:alert-circle-outline',
+      }[key], state: isKnown(now.get(key)) && read ? read(now.get(key), now) : now.hass.formatEntityState(now.get(key)) }));
+      return { lines: true, columns: true, rows: [
         value('battery', text.battery, (st, now) => now.percent(Number(st.state))),
         value('pi_heating_demand', text.valve, (st, now) => now.percent(Number(st.state))),
         // 0 means that none has ever sent a temperature.
         value('remote_temperature', text.sensor, (st, now) => (Number(st.state) ? now.temperature(Number(st.state)) : '–')),
         value('setpoint_change_source', text.changed, (st) => text.sources[st.state] || st.state),
-        d.adapt && this._calibrationLine(),
+        value('valve_adapt_status', text.calibration, (st) => text.adapt[st.state] || d.hass.formatEntityState(st)),
         value('automatic_valve_adapt', text.requested),
         value('update', text.firmware, (st) => (isOn(st) ? text.update : text.upToDate)),
         value('error_state', text.fault, (st) => (st.state === 'ok' ? '–' : st.state)),
-      ].filter(Boolean);
+      ].filter(Boolean) };
     }
 
     // The heater only accepts a calibration when it asks for one, or after one that failed.
@@ -1854,7 +2776,7 @@
       const root = el('div', 'control buttons');
       root.append(node);
       return this._line(this._d.adapt.entity_id, button && { root, update: ({ gone }) => { node.disabled = gone; root.classList.toggle('disabled', gone); } }, (now) => ({
-        name: text.calibration, state: text.adapt[now.adapt.state] || now.hass.formatEntityState(now.adapt), control: { gone: !['ready_to_calibrate', 'error'].includes(now.adapt.state) } }));
+        name: text.calibration, icon: 'mdi:tune', state: text.adapt[now.adapt.state] || now.hass.formatEntityState(now.adapt), control: { gone: !['ready_to_calibrate', 'error'].includes(now.adapt.state) } }));
     }
 
     // A tap opens Home Assistant's own field for the text.
@@ -1866,7 +2788,7 @@
         if (!d.get(key)) return;
         // The 6th of January 2025 was a Monday.
         const name = new Date(2025, 0, 6 + i).toLocaleDateString(d.language, { weekday: 'long' });
-        list.push(this._line(d.get(key).entity_id, undefined, (now) => { const st = now.get(key); return { name, state: isKnown(st) && st.state ? st.state.replaceAll('/', ' → ').replaceAll(/ (?=\d+:)/g, ' · ') : '–' }; }));
+        list.push(this._line(d.get(key).entity_id, undefined, (now) => { const st = now.get(key); return { name, icon: 'mdi:calendar', state: isKnown(st) && st.state ? st.state.replaceAll('/', ' → ').replaceAll(/ (?=\d+:)/g, ' · ') : '–' }; }));
       });
       return { lines: true, rows: list };
     }
@@ -1877,7 +2799,8 @@
       return this._line(id, new Stepper((value) => this._call('number', 'set_value', { entity_id: id, value })), (d) => {
         const st = d.get(key);
         const { min, max, step: own, unit_of_measurement: unit } = st.attributes;
-        return { name, control: { value: numberOf(st), min, max, step: Math.max(step, own || 0), digits: own < 1 ? 1 : 0, unit, gone: isGone(st) } };
+        const icon = { local_temperature_calibration: 'mdi:thermometer-lines', display_brightness: 'mdi:brightness-6', display_switch_on_duration: 'mdi:timer-outline' }[key];
+        return { name, icon, control: { value: numberOf(st), min, max, step: Math.max(step, own || 0), digits: own < 1 ? 1 : 0, unit, gone: isGone(st) } };
       });
     }
   }
@@ -1889,7 +2812,7 @@
   const FEATURES = ['target-temperature', 'climate-hvac-modes', 'climate-preset-modes', 'trend-graph'];
   const DEFAULT_FEATURE = { type: 'target-temperature' };
 
-  class HeaterTile extends BaseTile {
+  class HeaterTile extends WithDeepLink(BaseTile) {
     static domain = 'climate';
 
     static example = 'a heater, for example climate.bedroom';
@@ -1953,7 +2876,7 @@
 
   // ================================================================ heater: the editor
 
-  function configForm(text) {
+  function configForm(text, language) {
     return {
       first: [
         { name: 'entity', required: true, selector: { entity: { filter: { domain: 'climate' } } } },
@@ -1966,7 +2889,7 @@
           { name: 'windows', selector: { entity: { multiple: true, filter: { domain: 'binary_sensor', device_class: ['window', 'door', 'opening'] } } } },
         ]),
       ],
-      boost: [{ name: 'boost_minutes', selector: { select: { multiple: true, options: [15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: formatMinutes(n, document.documentElement.lang || 'en') })) } } }],
+      boost: [{ name: 'boost_minutes', selector: { select: { multiple: true, options: [15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: formatMinutes(n, language) })) } } }],
       last: [interactionsSection()],
       texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, temperature_graph: text.showGraph, boost_minutes: text.times },
         { windows: text.windowsHint, schedule_bar: text.barHint }),
@@ -1984,11 +2907,12 @@
     }
 
     _sections() {
-      const text = editorText();
-      const { first, boost, last, texts: labels } = configForm(text);
+      this._setupKey = undefined;
+      const text = this._text;
+      const { first, boost, last, texts: labels } = configForm(text, this._language);
       this._labels = labels;
       this._forms = [this._form(first, (value) => this._change(this._clean(value)))];
-      this._times = this._form(boost, ({ boost_minutes: minutes }) => this._change(this._clean({ ...this._config, boost_minutes: [...minutes].map(Number).sort((a, b) => a - b) })));
+      this._times = this._form(boost, ({ boost_minutes: minutes = [] }) => this._change(this._clean({ ...this._config, boost_minutes: [...minutes].map(Number).sort((a, b) => a - b) })));
       this._setup = el('div', 'setup');
       const content = el('div', 'content');
       content.append(this._setup, this._times);
@@ -2026,7 +2950,7 @@
       const key = JSON.stringify([this._config.entity, !!boost, admin, ready, old, this._busy, this._asked, this._error]);
       if (key === this._setupKey) return;
       this._setupKey = key;
-      const text = editorText();
+      const text = this._text;
       const line = (textContent, cls = '') => el('p', cls, { textContent });
       const button = (label, onclick, more = {}) => el('ha-button', '', { textContent: label, disabled: !!this._busy, onclick, ...more });
       // The dialog only offers to save if the settings of the card changed, so the times become part of them.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0 (2026-12-31)
+
+**New**
+- View and edit the weekly schedule on a Bosch Radiator Thermostat II with Zigbee2MQTT. Group days, preview changes and save a complete week to the heater.
+- Import a schedule from another compatible heater into your draft.
+- Tap or drag across the calendar and timelines to see exact times and temperatures. The preview shows targets carried over from the previous day.
+- Open the tile dialog from a dashboard link or notification with an optional deep link.
+
+**Better**
+- Find settings and device information directly from the pop-up.
+- See which days differ from the heater and which still need a schedule before saving.
+
 ## 0.12.1 (2026-12-31)
 
 **Fixed**

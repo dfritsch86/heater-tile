@@ -43,12 +43,13 @@ HEATERS = {
                      sensor={"valve_adapt_status": "ready_to_calibrate", "error_state": "E01 - E03", "battery": 6}, binary_sensor={"battery_low": True}),
     "bathroom": heater("Heater Bathroom", "Bathroom", climate={"mode": "off", "action": "off", "room": 17.5}),
     # With a schedule of its own.
-    "hall": heater("Heater Hall", "Hall", climate={"mode": "auto"}, text={"weekly_schedule_monday": "06:00/20 08:30/17 17:00/21 22:00/17"}),
+    "hall": heater("Heater Hall", "Hall", climate={"mode": "auto"}, text={f"weekly_schedule_{day}": ("06:00/20 08:30/17 17:00/21 22:00/17" if day in DAYS[:5] else "08:00/21 23:00/17") for day in DAYS}),
     "cellar": heater("Heater Cellar", "Cellar", available=False),
     # Another make: a thermostat and nothing else.
     "plain": heater("Plain thermostat", "Living room", climate={"modes": ["off", "heat", "cool", "heat_cool"], "action": None}, switch=None, select=None, number=None,
                     sensor=None, binary_sensor=None, text=None, plain=True),
     # Each for one test that changes something, so that the tests can run side by side.
+    "program": heater("Heater Program", "Program"),
     "attic": heater("Heater Attic", "Attic", climate={"action": "heating", "room": 18.5, "target": 20}, sensor={"pi_heating_demand": 65}),
     "guest": heater("Heater Guest room", "Guest room"),
     "boost_a": heater("Heater A", "Boost A"),

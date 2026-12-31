@@ -28,7 +28,7 @@ class HeaterEntity(PretendEntity):
         self._attr_unique_id = f"{address}_{'switch_' if self.platform_name == 'switch' else ''}{key}_zigbee2mqtt"
         self.entity_id = f"{self.platform_name}.heater_{heater}" + ("" if key == "climate" else f"_{key}")
         self._attr_name = None if key == "climate" else key.replace("_", " ").capitalize()
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, heater)}, name=self.heater["name"], manufacturer="Pretend")
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, heater)}, name=self.heater["name"], manufacturer="Pretend", model_id="BTH-RA" if not self.heater.get("plain") else None)
 
     @property
     def values(self):

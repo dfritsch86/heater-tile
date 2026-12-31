@@ -4,11 +4,12 @@ const ha = require('./ha.js');
 const card = (options) => ({ type: 'custom:heater-tile', ...options });
 const HEATERS = ['bedroom', 'kitchen', 'office', 'bathroom', 'hall', 'cellar', 'plain'];
 // Each for one test that changes something.
-const CHANGED = ['attic', 'guest', 'boost_a', 'boost_b', 'boost_c'];
+const CHANGED = ['program', 'attic', 'guest', 'boost_a', 'boost_b', 'boost_c'];
 const view = (path_, cards) => ({ title: path_, path: path_, type: 'sections', sections: [{ type: 'grid', cards }] });
 const climate = (name) => `climate.heater_${name}`;
 const DASHBOARD = { views: [
   view('tiles', HEATERS.map((name) => card({ entity: climate(name) }))),
+  view('deep-link', [{ type: 'custom:heater-tile', entity: climate('bedroom'), deep_link: 'tile-details' }]),
   ...[...HEATERS, ...CHANGED].map((name) => view(name, [card({ entity: climate(name) })])),
   // Badges that open the pop-up of the card.
   { ...view('pill', [card({ entity: climate('bedroom') }), card({ entity: climate('plain') })]), badges: [

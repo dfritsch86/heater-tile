@@ -68,9 +68,13 @@ Add them in the card's settings with **Add feature**, as on Home Assistant's own
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/features.png" width="412" alt="A tile with the target temperature next to the name, and the modes and boost buttons below">
 
+## Open from a badge or notification
+
+Under **Content → Deep link**, enter a unique name such as `heater` (YAML option `deep_link: heater`). Add `#heater` to the URL of the view containing the tile, for example `/dashboard-home/room#heater`. Use that path as the badge’s navigation path or the notification’s destination. The tile opens its dialog once and removes the fragment. Leave the field empty to disable this behavior.
+
 ## The pop-up
 
-What you need most comes first. The schedule and the settings have a page each, with an arrow back.
+What you need most comes first. Heater schedule, Scheduler, Settings and Device open directly from the first page. Settings includes valve calibration when supported. Device shows readings such as battery level and valve position.
 
 ![The pages for schedule, settings and device](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pages.png)
 
@@ -79,7 +83,7 @@ What you need most comes first. The schedule and the settings have a page each, 
 
   <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/graph.png" width="388" alt="The graph with room and target temperature, the times of heating, and the values of one moment">
 
-- **Schedule**: only there if a schedule uses this heater, see [Schedules in the pop-up](#schedules-in-the-pop-up).
+- **Heater schedule** opens the weekly program on the thermostat. **Scheduler** opens external schedules if present. See [Schedules in the pop-up](#schedules-in-the-pop-up).
 - **Pause heating now**, in the settings: pauses the heating while you air the room. It is a switch and not an automation: the heater does not notice open windows by itself. Switch it off again afterwards, or let an automation do both.
 
   <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pause.png" width="376" alt="The switch Pause heating now, switched on">
@@ -98,7 +102,7 @@ tap_action:
     page: schedule
 ```
 
-`page` is `schedule` or `settings`. Without it, the first page opens. The Heater Tile of that heater must be on the same page of the dashboard.
+`page` is `weekly` (thermostat), `schedule` (Scheduler), `settings` or `device`. Without it, the first page opens. The Heater Tile of that heater must be on the same page of the dashboard.
 
 ## How it behaves
 
@@ -112,7 +116,7 @@ tap_action:
 
   <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/boost-running.png" width="412" alt="A tile with 42 minutes of boost left and a button to stop it">
 
-- **Auto mode** is only offered if there is a schedule stored in the heater itself.
+- **Auto mode** is available when the heater supports it. If the Bosch weekly schedule has missing or unreadable days, Home Assistant asks for confirmation before switching to Auto.
 - **Calibration** can only be started when the heater asks for it, or after one that failed. The card asks before it starts.
 - **Languages**: English, Dutch, French, German, Italian and Spanish. Other languages show the texts of the card in English.
 
@@ -182,7 +186,27 @@ With `stop: true` instead of `minutes`, it ends a running boost.
 
 ## Schedules in the pop-up
 
-If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Schedule**, which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
+### On the heater
+
+On a [Bosch BTH-RA with Zigbee2MQTT](https://www.zigbee2mqtt.io/devices/BTH-RA.html), open **Heater schedule**. Check the seven days on the calendar, then choose **Edit schedule**. Use **Add block** for unassigned days or tap an existing group of days. Select the days to apply the changes to. Each day takes 1–10 distinct start times with a target of 5–30 °C in 0.5 °C steps. Each target stays until the next change, even across days. For a warm morning add, for example, 06:00 at 21 °C and 08:00 at 17 °C.
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/weekly-phone.png" width="290" alt="Weekly calendar with temperatures for each day">
+
+Each column shows one day. Tap or drag on the calendar to see the exact times and temperature. Targets carry over from the previous day, including Sunday into Monday. If a block starts with different overnight temperatures, its timelines share one time axis. Hover or drag across them to inspect each interval.
+
+**Save block** updates your draft. Both editors show which days differ from the schedule on the heater. To move Friday to the weekend, deselect it in the weekday block, save that block, then select Friday in the weekend block and save it. Each day needs at least one entry before you can save the week.
+
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/weekly-split.png" width="295" alt="Schedule blocks with a shared time axis"> <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/weekly-split-edit.png" width="295" alt="Editing weekend times and previewing the overnight temperatures">
+
+**Import from another heater** replaces the draft with a complete week from another compatible Bosch thermostat. The source heater stays unchanged.
+
+**Save to heater** sends only the changed days. Going back from a block drops its unapplied edits. Leaving **Edit schedule** or closing the pop-up before saving drops the whole draft.
+
+Blank readings can mean the heater has not reported its program. Check those before overwriting. Leave the page open while each day is saved and confirmed. If interrupted, check the week before retrying. Saving leaves the mode unchanged. Use Auto only after checking the whole week. An updated target may take effect at the next change.
+
+### Scheduler integration
+
+If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Scheduler** (or **Schedule** on its own), which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-row.png" width="376" alt="The row Schedule in the pop-up, with the next change">
 
@@ -202,7 +226,7 @@ A tap on the row opens a page with:
 
 The tile can show the next change as well: choose **Next schedule change** under **Content > State content**.
 
-Only schedules of the Scheduler integration are shown, not Home Assistant's own schedule helpers or automations.
+The schedule bar and next change use only the Scheduler integration, not Home Assistant's own schedule helpers or automations.
 
 ## License
 
