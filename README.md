@@ -103,7 +103,7 @@ tap_action:
 ## How it behaves
 
 - **Icon**: opens the pop-up too. It does not switch the heater off, because nobody would notice a wrong tap before the room is cold.
-- **Problems**: the most urgent one takes the place of the state on the tile, with a badge: **red** for an error (a fault of the heater, or a valve that needs calibration), **orange** for a warning while it still works (a low battery, or a window that is open while the heater is on). If there are several, the badge has their number and the color of the worst one, and the pop-up lists them all at the top.
+- **Problems**: the most urgent one takes the place of the state on the tile, with a badge: **red** for an error (a fault of the heater, or a valve that needs calibration), **orange** for a warning while it still works (a battery at 10% or below, or a window that is open while the heater is on). If there are several, the badge has their number and the color of the worst one, and the pop-up lists them all at the top. If the battery percentage is unavailable, the card uses the heater’s low-battery signal.
 
   <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/problems.png" width="412" alt="A tile with a red badge for a heater fault, and one with an orange badge for a low battery">
 

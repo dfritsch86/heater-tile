@@ -23,6 +23,19 @@ test.describe('Heater', () => {
     expect(await home.value('climate.heater_attic')).toBe('heat');
   });
 
+  test('warns at 10% battery or below even when the heater disagrees', async ({ card }) => {
+    await card.popUp();
+    for (const battery of [25, 10, 0, 11]) {
+      await home.change('attic', { sensor: { battery }, binary_sensor: { battery_low: battery > 10 } });
+      await expect.poll(async () => plain(await card.row('Settings').locator('.state').textContent())).toBe(`Battery ${battery}%`);
+      await text(card).toBe(battery <= 10 ? 'Battery low' : 'Heating · 18.5 °C');
+      await expect(card.row('Replace batteries')).toHaveCount(battery <= 10 ? 1 : 0);
+    }
+    await home.change('attic', { sensor: { battery: null } });
+    await text(card).toBe('Battery low');
+    await expect(card.row('Replace batteries')).toBeVisible();
+  });
+
   // The dashboard replaces or hides a tile while its pop-up is open, for example after a lost connection.
   test('stays up to date in the pop-up without its tile', async ({ card }) => {
     await card.popUp();

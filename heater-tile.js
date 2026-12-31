@@ -8,7 +8,7 @@
   'use strict';
 
   // One number for Heater Tile, Dyson Tile and Hue Room Tile: the same number means the same shared code.
-  const VERSION = '0.12.0';
+  const VERSION = '0.12.1';
 
   const README = 'https://github.com/dfritsch86/heater-tile';
 
@@ -1312,12 +1312,14 @@
     const fault = get('error_state');
     const low = get('battery_low');
     const battery = get('battery');
+    const batteryLevel = numberOf(battery);
+    const batteryLow = batteryLevel === undefined ? isOn(low) : batteryLevel <= 10;
     const pause = get('window_detection');
 
     const problems = [];
     if (!gone) {
       if (isKnown(fault) && fault.state && fault.state !== 'ok') problems.push({ st: fault, icon: 'mdi:alert-circle', name: text.fault, state: fault.state });
-      if (isOn(low)) problems.push({ warning: true, st: battery || low, icon: 'mdi:battery-alert', name: text.batteries, short: text.batteryLow, state: numberOf(battery) === undefined ? '' : percent(numberOf(battery)) });
+      if (batteryLow) problems.push({ warning: true, st: battery || low, icon: 'mdi:battery-alert', name: text.batteries, short: text.batteryLow, state: batteryLevel === undefined ? '' : percent(batteryLevel) });
       // Without the calibration, the heater does not know how far to open the valve.
       if (adapt && ['ready_to_calibrate', 'error'].includes(adapt.state)) problems.push({ st: adapt, icon: 'mdi:valve', name: text.needsCalibration });
       if (on && windows.open.length && !isOn(pause)) problems.push({ warning: true, st: windows.open[0], icon: 'mdi:window-open-variant', name: text.windowHeating, short: text.windowOpen, state: windows.open.map((st) => st.attributes.friendly_name).join(', ') });

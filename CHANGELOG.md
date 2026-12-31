@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 (2026-12-31)
+
+**Fixed**
+- The low-battery warning starts at 10% when the heater reports a percentage. If the percentage is unavailable, the card uses the heater’s low-battery signal.
+
 ## 0.12.0 (2026-12-30)
 
 **Fixed**
