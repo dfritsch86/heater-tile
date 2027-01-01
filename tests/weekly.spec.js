@@ -23,15 +23,11 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await click('Edit schedule');
   await page.emulateMedia({ colorScheme: 'dark' });
   await click('Import from another heater');
-  const source = dialog.locator('.week-import select');
-  await expect(source.locator('option')).toHaveCount(2);
-  await source.focus();
-  await expect(source).toHaveCSS('outline-width', '2px');
-  expect(await source.evaluate((node) => {
-    const css = getComputedStyle(node);
-    return parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
-  })).toBeLessThanOrEqual(0);
-  await source.selectOption('climate.heater_hall');
+  const source = dialog.locator('.week-import ha-control-select-menu');
+  await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  await source.click();
+  // Another test can make the guest heater available for import at any time.
+  await source.getByRole('menuitem', { name: 'Heater Hall', exact: true }).click();
   await click('Import');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(dialog.locator('.group:visible')).toHaveText(['Mon, Tue, Wed, Thu, Fri', 'Sat, Sun']);
@@ -71,13 +67,25 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await apply.click();
   expect(await day('friday')).toBe('');
   expect(await day('sunday')).toBe('');
+  const progress = await save.evaluateHandle(button => {
+    const labels = [];
+    new MutationObserver(() => labels.push(button.textContent)).observe(button, { childList: true });
+    return labels;
+  });
   await click('Save to heater');
   await expect(calendar.locator('.blocks')).toHaveCount(7);
+  expect((await progress.jsonValue()).slice(0, 7)).toEqual(
+    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => 'Saving ' + day));
   await expect(calendar.locator('.blocks').first()).toContainText('19.5°');
   await expect(calendar.locator('.blocks').nth(1).locator('span').first()).toHaveText('20°');
   const monday = calendar.locator('.blocks').first();
   const tuesday = calendar.locator('.blocks').nth(1);
   expect((await tuesday.boundingBox()).x).toBeGreaterThan((await monday.boundingBox()).x);
+  const firstSlot = monday.locator('span').first();
+  const fill = await firstSlot.evaluate(node => getComputedStyle(node).backgroundColor);
+  await firstSlot.hover();
+  await expect(firstSlot).toHaveCSS('outline-style', 'none');
+  await expect(firstSlot).not.toHaveCSS('background-color', fill);
   await monday.locator('span').nth(1).click();
   await expect(dialog.locator('.slot-info:visible')).toHaveText('Monday · 06:00–22:00 · 20.5°');
   const a = await monday.boundingBox();
@@ -89,6 +97,8 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await page.mouse.move(b.x + 8, b.y + b.height - 10);
   await page.mouse.up();
   await expect(dialog.locator('.slot-info:visible')).toHaveText('Tuesday · 22:00–24:00 · 20°');
+  await page.mouse.move(1, 1);
+  await expect(calendar.locator('.selected')).toHaveCount(0);
   const touch = await page.context().newCDPSession(page);
   const drag = (type, x, y) => touch.send('Input.dispatchTouchEvent', {
     type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
@@ -97,7 +107,11 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await drag('touchMove', a.x + 8, a.y + a.height / 2);
   await expect(dialog.locator('.slot-info:visible')).toHaveText('Monday · 06:00–22:00 · 20.5°');
   await drag('touchEnd');
-  await expect(monday.locator('.selected')).toHaveText('20.5°');
+  await expect(calendar.locator('.selected')).toHaveCount(0);
+  await expect(dialog.locator('.slot-info:visible')).toHaveText('Tap or drag to see details.');
+  await drag('touchStart', a.x + 8, a.y + 10);
+  await drag('touchEnd');
+  await expect(calendar.locator('.selected')).toHaveCount(0);
   expect(await day('sunday')).toBe('08:00/19.5');
   await card.leave();
   await expect(card.row('Heater schedule')).toContainText('Mon–Fri, Sat–Sun');
@@ -120,6 +134,8 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await drag('touchMove', secondBar.x + secondBar.width / 2, secondBar.y + 12);
   await expect(graph.locator('.slot-info')).toHaveText('Sun · 08:00–24:00 · 19.5°');
   await drag('touchEnd');
+  await expect(graph.locator('.selected')).toHaveCount(0);
+  await expect(graph.locator('.slot-info')).toBeHidden();
   await time.fill('09:30');
   await apply.click();
   // Both blocks have two different overnight targets in this example.

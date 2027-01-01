@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 (2027-01-01)
+
+- Open History for a larger temperature graph and see thermostat and Scheduler timelines together.
+- See which day is being saved and use the import menu to copy a weekly schedule. Schedule highlights clear when you lift your finger or move away.
+
 ## 0.13.0 (2026-12-31)
 
 **New**

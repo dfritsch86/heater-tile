@@ -8,6 +8,7 @@ const CHANGED = ['program', 'attic', 'guest', 'boost_a', 'boost_b', 'boost_c'];
 const view = (path_, cards) => ({ title: path_, path: path_, type: 'sections', sections: [{ type: 'grid', cards }] });
 const climate = (name) => `climate.heater_${name}`;
 const DASHBOARD = { views: [
+  view('legacy-graph', [card({ entity: climate('bedroom'), temperature_graph: false })]),
   view('tiles', HEATERS.map((name) => card({ entity: climate(name) }))),
   view('deep-link', [{ type: 'custom:heater-tile', entity: climate('bedroom'), deep_link: 'tile-details' }]),
   ...[...HEATERS, ...CHANGED].map((name) => view(name, [card({ entity: climate(name) })])),

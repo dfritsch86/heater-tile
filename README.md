@@ -8,11 +8,11 @@ Control a **Bosch Radiator Thermostat II** from one small tile that looks like i
 
 | Light | Dark |
 | --- | --- |
-| ![The pop-up with target temperature, mode, boost, schedule, and the graph of the last 24 hours](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-light.png) | ![The pop-up in dark mode](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-dark.png) |
+| ![The pop-up with target temperature, mode, boost, schedule and History](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-light.png) | ![The pop-up in dark mode](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-dark.png) |
 
 - Follows your theme, in light and dark mode
 - Boosts for as long as you like, not only the 5 minutes of the heater ([how it works](#how-the-boost-works))
-- Shows today's schedule, and the temperatures of the last 24 hours with the times of heating
+- Shows today’s active schedules and a 24-hour temperature graph in History
 - Tells you when something needs attention, such as an empty battery, an open window or a valve that needs calibration
 - Covers the child lock, the display, the temperature offset, calibration and firmware
 - Set up in the visual editor, no YAML needed
@@ -52,8 +52,7 @@ entity: climate.bedroom
 | `state_content` | What the tile says below the name, one or a list of: `hvac_action`, `current_temperature`, `temperature` (the target), `next_change` (of the schedule), `valve`, `last_changed`, or an attribute of the thermostat (default: `hvac_action` and `current_temperature`) |
 | `hide_state` | `true` leaves only the name |
 | `show_problems` | `false` leaves errors and warnings to the pop-up: no badge on the icon, and the usual text below the name (default: `true`) |
-| `schedule_bar` | `false` hides the bar with today's schedule in the pop-up (default: `true`) |
-| `temperature_graph` | `false` hides the graph of the last 24 hours in the pop-up (default: `true`) |
+| `schedule_bar` | `false` hides both schedule bars in the pop-up (default: `true`) |
 | `windows` | A list of window sensors to watch (default: the window sensors in the same area as the heater) |
 | `boost_minutes` | Up to three times for the boost buttons (default: `[60, 120]`). Needs the [boost to be set up](#how-the-boost-works) |
 | `features` | The controls on the tile, see [Features](#features): `target-temperature`, `climate-hvac-modes`, `climate-preset-modes`, `trend-graph`, and `custom:heater-tile-boost` for the boost (default: the target temperature next to the name). `[]` for none |
@@ -79,7 +78,7 @@ What you need most comes first. Heater schedule, Scheduler, Settings and Device 
 ![The pages for schedule, settings and device](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pages.png)
 
 - **Details**: tap the name of a row for Home Assistant's own details of that entity, with its history and settings at the top right.
-- **Last 24 hours**: the room and target temperature, and when the heater was heating. Drag over the graph with a finger or the mouse to read a moment.
+- **History** shows room and target temperatures and heating periods for the last 24 hours. **Show more** opens the heater in Home Assistant’s full history. Drag over the graph with a finger or the mouse to read a moment.
 
   <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/graph.png" width="388" alt="The graph with room and target temperature, the times of heating, and the values of one moment">
 
@@ -204,17 +203,22 @@ Each column shows one day. Tap or drag on the calendar to see the exact times an
 
 Blank readings can mean the heater has not reported its program. Check those before overwriting. Leave the page open while each day is saved and confirmed. If interrupted, check the week before retrying. Saving leaves the mode unchanged. Use Auto only after checking the whole week. An updated target may take effect at the next change.
 
+### Schedule today
+
+The bottom of the pop-up shows the thermostat’s program in Auto mode and any enabled Scheduler schedules that apply today. When both are active, each gets a separate bar. The bars show planned temperatures. Open **History** to see what the heater actually did.
+
+Each bar runs from midnight to midnight. Warmer periods have stronger colors and the current period appears in full color. The thermostat’s last reported target carries over until the first change of the day. Unknown periods stay blank. Turn off **Pop-up > Schedule bar** to hide both bars.
+
 ### Scheduler integration
 
 If you control your heater with the [Scheduler integration](https://github.com/nielsfaber/scheduler-component), the card finds its schedules by itself. There is nothing to set up. As soon as at least one schedule uses the heater, the pop-up has an additional row, **Scheduler** (or **Schedule** on its own), which shows the next change, for example "21 °C at 17:30". Without a schedule, the row is not there.
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-row.png" width="376" alt="The row Schedule in the pop-up, with the next change">
 
-At the bottom of the pop-up, a bar shows what the schedules plan for today, from midnight to midnight: the warmer, the stronger the color, and the current part in full color. The bar is only there on days with an active schedule. To leave it out, switch off **Pop-up > Schedule bar** in the card's settings.
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/schedule-bar.png" width="388" alt="The bar with the schedule of today and a mark for the current time">
 
-<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-options.png" width="412" alt="The section Pop-up in the settings of the card, with switches for the schedule bar and the temperature graph">
+<img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/popup-options.png" width="412" alt="The section Pop-up in the settings of the card, with the schedule bar switch">
 
 A tap on the row opens a page with:
 
@@ -226,7 +230,7 @@ A tap on the row opens a page with:
 
 The tile can show the next change as well: choose **Next schedule change** under **Content > State content**.
 
-The schedule bar and next change use only the Scheduler integration, not Home Assistant's own schedule helpers or automations.
+The next change on the Scheduler row comes from the Scheduler integration. Home Assistant schedule helpers and automations are outside its scope.
 
 ## License
 

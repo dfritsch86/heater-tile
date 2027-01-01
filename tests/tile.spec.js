@@ -9,16 +9,19 @@ common({
   control: 'ha-control-number-buttons',
   options: { missing: 5, hidden: 6 },
   rows: {
-    'Main/Target': 'climate.heater_bedroom', 'Main/Boost': 'switch.heater_bedroom_boost_heating', 'Main/History': 'climate.heater_bedroom',
+    'Main/Target': 'climate.heater_bedroom', 'Main/Boost': 'switch.heater_bedroom_boost_heating',
     'Settings/Pause heating now': 'switch.heater_bedroom_window_detection', 'Device/Battery': 'sensor.heater_bedroom_battery', 'Scheduler/Weekend': 'switch.schedule_bedroom_weekend',
   },
   pages: {
+    'Main/History': async (card) => {
+      await expect(card.dialog.locator('.history-heading a')).toBeVisible();
+    },
     'Main/Heater schedule': async (card) => {
       await expect(card.dialog.locator('.calendar:visible .blocks')).toHaveCount(7);
       await expect(card.dialog.getByRole('button', { name: 'Edit schedule', exact: true })).toBeVisible();
     },
   },
-  all: 15,
+  all: 14,
   detail: 'Mode',
   badges: { only: '.slots', count: 2, another: 'Child lock', first: 'Target' },
   languages: {

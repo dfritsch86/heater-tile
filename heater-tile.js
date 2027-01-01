@@ -7,7 +7,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.13.0';
+  const VERSION = '0.14.0';
 
   const README = 'https://github.com/dfritsch86/heater-tile';
 
@@ -1166,7 +1166,7 @@
     @container (max-width: 290px) { .week .timeline .times { font-size:10px; } }
     .week .block-preview { display:contents; }
     .week .timeline:empty { display:none; }
-    .week .blocks span { container-type:inline-size; }
+    .week .blocks span { container-type:inline-size; background-color:color-mix(in srgb,var(--color) var(--strength),transparent); }
     .week .blocks b { font-weight:500; }
     @container (max-width: 27px) { .week .blocks b { display:none; } }
     @container (max-width: 40px) { .week .blocks b.fraction { display:none; } }
@@ -1178,7 +1178,7 @@
     .calendar.empty .blocks { height:180px; }
     .calendar .blocks span { left:0; right:0; bottom:auto; container-type:size; cursor:pointer;
       font-size:clamp(10px,3cqw,13px); min-height:1px; box-shadow:inset 0 -1px var(--card-background-color,#fff); }
-    .week .blocks span.selected { outline:2px solid currentColor; outline-offset:-2px; }
+    .week .blocks span.selected { background-color:color-mix(in srgb,var(--color) min(100%, calc(var(--strength) + 24%)),transparent); }
     .calendar .blocks .missing { top:0; bottom:0; cursor:default; color:var(--secondary-text-color); }
     .calendar .blocks b.fraction { display:block; font-size:min(30cqw,12px); }
     @container (max-height: 15px) { .calendar .blocks span b, .calendar .blocks span b.fraction { display:none; } }
@@ -1186,9 +1186,7 @@
     .week .slot-info:empty { display:none; }
     .week { container-type:inline-size; }
     .week .blocks { touch-action:none; user-select:none; -webkit-user-select:none; }
-    .week-import select { width:100%; min-width:0; font:inherit; color:var(--primary-text-color);
-      background:var(--secondary-background-color); padding:12px; border:0; border-radius:12px; margin-bottom:12px; }
-    .week-import select:focus { outline:2px solid var(--primary-color); outline-offset:-2px; }
+    .week-import ha-control-select-menu { margin-bottom:12px; }
     .week-import footer { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
     .week hr { width:100%; }
   `;
@@ -1269,12 +1267,21 @@
     return root;
   }
 
-  function trackSlots(grid, hover = false) {
+  function trackSlots(grid, info) {
+    const hint = info.textContent;
+    const clear = () => {
+      const current = grid.querySelector('.selected');
+      if (!current) return;
+      current.classList.remove('selected');
+      info.textContent = hint;
+    };
+    grid.onfocusout = grid.onpointerleave = grid.onpointercancel = clear;
     // Touch devices capture the initial target. Hit-test inside the card's shadow root.
     const selectAt = (event) => {
       const hit = grid.getRootNode().elementFromPoint(event.clientX, event.clientY);
       const slot = hit?.closest('.blocks span[role=button]');
-      if (slot && grid.contains(slot) && !slot.classList.contains('selected')) slot.click();
+      if (!slot || !grid.contains(slot)) return clear();
+      if (!slot.classList.contains('selected')) slot.click();
     };
     // Keep a vertical drag on the calendar out of the dialog's swipe-to-close gesture.
     for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
@@ -1287,8 +1294,12 @@
       grid.setPointerCapture(event.pointerId);
       selectAt(event);
     };
-    grid.onpointermove = grid.onpointerup = (event) => {
-      if (grid.hasPointerCapture(event.pointerId) || (hover && event.pointerType === 'mouse')) selectAt(event);
+    grid.onpointerup = (event) => {
+      if (event.pointerType === 'mouse') selectAt(event);
+      else clear();
+    };
+    grid.onpointermove = (event) => {
+      if (grid.hasPointerCapture(event.pointerId) || event.pointerType === 'mouse') selectAt(event);
     };
   }
 
@@ -1309,7 +1320,9 @@
         block.classList.add('selected');
         info.textContent = detail;
       };
-      Object.assign(block, { tabIndex: 0, role: 'button', ariaLabel: detail, onfocus: show, onclick: show,
+      Object.assign(block, { tabIndex: 0, role: 'button', ariaLabel: detail, onfocus: show,
+        // Pointer events already handled the gesture. Ignore the click after a tap.
+        onclick: (event) => { if (!event.detail) show(); },
         onkeydown: (event) => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(); }
         } });
@@ -1319,7 +1332,7 @@
       // Reserve most of the color range for 18–22 °C, with gentler slopes at either end.
       const strength = value < 18 ? 16 - (18 - value) * 0.8 :
         value > 22 ? 72 + (value - 22) * 2 : 16 + (value - 18) * 14;
-      block.style.backgroundColor = 'color-mix(in srgb, var(--color) ' + strength + '%, transparent)';
+      block.style.setProperty('--strength', strength + '%');
       blocks.append(block);
     });
     return blocks;
@@ -1353,13 +1366,7 @@
       times.append(tick);
     }
     root.append(times, info);
-    trackSlots(root, true);
-    const clear = () => {
-      root.querySelector('.selected')?.classList.remove('selected');
-      info.textContent = '';
-    };
-    root.onfocusout = clear;
-    root.onpointerleave = clear;
+    trackSlots(root, info);
     return root;
   }
 
@@ -1382,7 +1389,7 @@
       const hours = el('div', 'hours');
       for (let h = 0; h <= 24; h += 3) hours.append(el('div', '', { textContent: String(h).padStart(2, '0') }));
       grid.append(hours);
-      trackSlots(grid);
+      trackSlots(grid, info);
       for (const day of days) {
         const start = midnight(days, day);
         if (day.rows || (day.writable && start != null)) {
@@ -1430,7 +1437,7 @@
   function importDialog(dialog, apply) {
     const t = dialog._d.text;
     const modal = el('ha-dialog', 'week-import', { type: 'alert', open: true, width: 'small', headerTitle: t.importWeek });
-    const picker = el('select', '', { ariaLabel: t.entity });
+    const picker = el('ha-control-select-menu', '', { ariaLabel: t.entity, showArrow: true, hideLabel: true });
     const notice = el('ha-alert', '', { alertType: 'info' });
     const actions = el('footer', '', { slot: 'footer' });
     const close = () => { modal.open = false; };
@@ -1449,14 +1456,16 @@
       if (signature === lastChoices) return;
       lastChoices = signature;
       const previous = picker.value;
-      picker.replaceChildren(new Option(t.entity, ''));
-      for (const [id, { name }] of choices) picker.add(new Option(name, id));
-      if (choices.has(previous)) picker.value = previous;
+      picker.options = [{ value: '', label: t.entity }, ...Array.from(choices, ([value, source]) => ({ value, label: source.name }))];
+      picker.value = choices.has(previous) ? previous : '';
       picker.disabled = !choices.size;
       accept.disabled = !picker.value;
       notice.textContent = choices.size ? t.importHint : t.noSource;
     };
-    picker.onchange = () => { accept.disabled = !picker.value; };
+    picker.addEventListener('wa-select', (event) => {
+      picker.value = event.detail.item.value;
+      accept.disabled = !picker.value;
+    });
     actions.append(el('ha-button', '', { appearance: 'plain', textContent: t.cancelImport, onclick: close }), accept);
     modal.append(picker, notice, actions);
     modal.addEventListener('closed', () => modal.remove(), { once: true });
@@ -1549,7 +1558,7 @@
       for (const day of pending()) {
         if (!active()) return;
         status.textContent = t.keepOpen;
-        save.textContent = day.long + ' …';
+        save.textContent = t.savingDay.replace('{day}', day.long);
         try {
           if (!stillCurrent([day])) throw new Error();
           const expected = day.value;
@@ -1670,12 +1679,20 @@
     return { rows: [{ root }] };
   }
 
+  const HEIGHT = 137.54; // History plot and SVG coordinates, in pixels.
   const STYLE = `${BASE_STYLE} ${WEEK_STYLE}
     /* Another card inside the pop-up, without a frame of its own. */
     .scheduler { margin: 0 -16px; --ha-card-border-width: 0; --ha-card-box-shadow: none; --ha-card-background: transparent; }
     /* What the schedules plan for today. */
     .pictures { display: flex; flex-direction: column; gap: 14px; }
     .pictures:not(:has(> :not(hr, [hidden]))) { display: none; }
+    /* Match ha-more-info-logbook and account for its own horizontal padding. */
+    .history-heading { display:flex; align-items:center; justify-content:space-between; gap:8px;
+      font-family:var(--ha-font-family-body); font-size:var(--ha-font-size-m); font-weight:var(--ha-font-weight-normal);
+      line-height:var(--ha-line-height-normal); -webkit-font-smoothing:var(--ha-font-smoothing); }
+    .history-heading h2 { margin:0; font-size:var(--ha-font-size-xl); font-weight:var(--ha-font-weight-medium); }
+    .history-heading a { color:var(--primary-color); text-decoration:underline; }
+    .temperatures + ha-more-info-logbook { margin:var(--ha-space-4, 16px) calc(-1 * var(--ha-space-6, 24px)) 0; }
     .pictures h3 { margin: 0 0 8px; }
     .day { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
     .day[hidden], .temperatures[hidden], .temperatures [hidden] { display: none; }
@@ -1692,11 +1709,11 @@
     .times span:last-child:not(.free) { transform: translateX(-100%); }
     /* Room and target of the last 24 hours. Sideways movements belong to the graph, up and down still scrolls. */
     .temperatures { direction: ltr; font-size: 11px; line-height: 16px; color: var(--secondary-text-color); }
-    .plot { position: relative; height: 104px; margin-right: 30px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
+    .plot { position: relative; height: ${HEIGHT}px; margin-right: 30px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
       -webkit-touch-callout: none; border-radius: 4px; }
     .plot:focus { outline: none; }
     .plot:focus-visible { box-shadow: 0 0 0 2px var(--divider-color); }
-    .plot svg { display: block; width: 100%; height: 104px; }
+    .plot svg { display: block; width: 100%; height: ${HEIGHT}px; }
     .plot path, .plot line { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
     .plot line { stroke: var(--divider-color); }
     .plot .room { stroke: var(--color); stroke-width: 2.25px; }
@@ -1742,7 +1759,7 @@
 
   // The words Home Assistant has no translation for. Everything else comes from it.
   const TEXT = {
-    en: { boost: 'Boost', stop: 'Stop', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', day: 'Last 24 hours', now: 'now',
+    en: { boost: 'Boost', stop: 'Stop', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', now: 'now',
       paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
       controls: 'Controls', display: 'Display', childLock: 'Child lock', windowMode: 'Pause heating now', windowModeHint: 'to air the room', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
       offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
@@ -1775,14 +1792,15 @@
       keepOpen: 'Keep this page open while saving.',
       sameWeek: 'No changes',
       saveWeek: 'Save to heater',
+      savingDay: 'Saving {day}',
       stale: 'Schedule changed or unavailable. Reopen the editor.',
       confirmed: 'Confirmed',
       unconfirmed: 'Not confirmed. Check the week before retrying.', weeklyHint: 'Used in Auto mode',
-      popup: 'Pop-up', showBar: 'Schedule bar', showGraph: 'Temperature graph', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons',
+      popup: 'Pop-up', showBar: 'Schedule bar', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons',
       content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open',
       why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
       noBoost: 'This heater has no boost.', admin: 'Only an administrator can set this up.', foreign: 'There already is another script called heater_boost, so nothing was changed.', failed: 'That did not work: {e}' },
-    de: { boost: 'Boost', stop: 'Stopp', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', day: 'Letzte 24 Stunden', now: 'jetzt',
+    de: { boost: 'Boost', stop: 'Stopp', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', now: 'jetzt',
       paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
       controls: 'Bedienung', display: 'Display', childLock: 'Kindersicherung', windowMode: 'Heizen jetzt pausieren', windowModeHint: 'zum Lüften', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
       offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
@@ -1815,14 +1833,15 @@
       keepOpen: 'Diese Seite beim Speichern geöffnet lassen.',
       sameWeek: 'Keine Änderungen',
       saveWeek: 'Im Thermostat speichern',
+      savingDay: 'Speichere {day}',
       stale: 'Plan geändert oder nicht verfügbar. Editor erneut öffnen.',
       confirmed: 'Bestätigt',
       unconfirmed: 'Nicht bestätigt. Vor erneutem Versuch die Woche prüfen.', weeklyHint: 'Gilt im Modus Auto',
-      popup: 'Pop-up', showBar: 'Zeitplan-Balken', showGraph: 'Temperaturverlauf', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten',
+      popup: 'Pop-up', showBar: 'Zeitplan-Balken', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten',
       content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen',
       why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
       noBoost: 'Dieses Thermostat hat keinen Boost.', admin: 'Das kann nur ein Administrator einrichten.', foreign: 'Es gibt schon ein anderes Skript namens heater_boost. Es wurde nichts geändert.', failed: 'Das hat nicht geklappt: {e}' },
-    es: { boost: 'Boost', stop: 'Parar', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', day: 'Últimas 24 horas', now: 'ahora',
+    es: { boost: 'Boost', stop: 'Parar', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', now: 'ahora',
       paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
       controls: 'Controles', display: 'Pantalla', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción ahora', windowModeHint: 'para ventilar', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
       offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
@@ -1855,14 +1874,15 @@
       keepOpen: 'Mantén esta página abierta mientras se guarda.',
       sameWeek: 'Sin cambios',
       saveWeek: 'Guardar en el termostato',
+      savingDay: 'Guardando {day}',
       stale: 'Horario cambiado o no disponible. Vuelve a abrir el editor.',
       confirmed: 'Confirmado',
       unconfirmed: 'Sin confirmar. Revisa la semana antes de reintentar.', weeklyHint: 'Se usa en modo Auto',
-      popup: 'Ventana emergente', showBar: 'Barra del horario', showGraph: 'Gráfico de temperatura', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones',
+      popup: 'Ventana emergente', showBar: 'Barra del horario', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones',
       content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta',
       why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
       noBoost: 'Este termostato no tiene boost.', admin: 'Solo un administrador puede configurarlo.', foreign: 'Ya existe otro script llamado heater_boost. No se ha cambiado nada.', failed: 'No ha funcionado: {e}' },
-    fr: { boost: 'Boost', stop: 'Arrêter', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', day: 'Dernières 24 heures', now: 'maintenant',
+    fr: { boost: 'Boost', stop: 'Arrêter', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', now: 'maintenant',
       paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
       controls: 'Commandes', display: 'Écran', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'maintenant, pour aérer', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
       offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
@@ -1895,14 +1915,15 @@
       keepOpen: 'Gardez cette page ouverte pendant l’enregistrement.',
       sameWeek: 'Aucun changement',
       saveWeek: 'Enregistrer sur le thermostat',
+      savingDay: 'Enregistrement de {day}',
       stale: 'Programme modifié ou indisponible. Rouvrez l’éditeur.',
       confirmed: 'Confirmé',
       unconfirmed: 'Non confirmé. Vérifiez la semaine avant de réessayer.', weeklyHint: 'Utilisé en mode Auto',
-      popup: 'Fenêtre contextuelle', showBar: 'Barre du programme', showGraph: 'Graphique de température', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons',
+      popup: 'Fenêtre contextuelle', showBar: 'Barre du programme', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons',
       content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte',
       why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
       noBoost: 'Ce thermostat n\'a pas de boost.', admin: 'Seul un administrateur peut le configurer.', foreign: 'Un autre script nommé heater_boost existe déjà. Rien n\'a été modifié.', failed: 'Cela n\'a pas fonctionné : {e}' },
-    it: { boost: 'Boost', stop: 'Ferma', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', day: 'Ultime 24 ore', now: 'ora',
+    it: { boost: 'Boost', stop: 'Ferma', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', now: 'ora',
       paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
       controls: 'Comandi', display: 'Schermo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'subito, per arieggiare', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
       offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
@@ -1935,14 +1956,15 @@
       keepOpen: 'Tieni aperta questa pagina durante il salvataggio.',
       sameWeek: 'Nessuna modifica',
       saveWeek: 'Salva nel termostato',
+      savingDay: 'Salvataggio di {day}',
       stale: 'Programma cambiato o non disponibile. Riapri l’editor.',
       confirmed: 'Confermato',
       unconfirmed: 'Non confermato. Controlla la settimana prima di riprovare.', weeklyHint: 'Usato in modalità Auto',
-      popup: 'Finestra popup', showBar: 'Barra del programma', showGraph: 'Grafico della temperatura', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti',
+      popup: 'Finestra popup', showBar: 'Barra del programma', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti',
       content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta',
       why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
       noBoost: 'Questo termostato non ha il boost.', admin: 'Solo un amministratore può configurarlo.', foreign: 'Esiste già un altro script chiamato heater_boost. Non è stato modificato nulla.', failed: 'Non ha funzionato: {e}' },
-    nl: { boost: 'Boost', stop: 'Stop', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', day: 'Laatste 24 uur', now: 'nu',
+    nl: { boost: 'Boost', stop: 'Stop', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', now: 'nu',
       paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
       controls: 'Bediening', display: 'Scherm', childLock: 'Kinderslot', windowMode: 'Verwarmen nu pauzeren', windowModeHint: 'om te luchten', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
       offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
@@ -1975,10 +1997,11 @@
       keepOpen: 'Houd deze pagina open tijdens het opslaan.',
       sameWeek: 'Geen wijzigingen',
       saveWeek: 'Opslaan op thermostaat',
+      savingDay: '{day} opslaan',
       stale: 'Schema gewijzigd of niet beschikbaar. Open de editor opnieuw.',
       confirmed: 'Bevestigd',
       unconfirmed: 'Niet bevestigd. Controleer de week voordat je het opnieuw probeert.', weeklyHint: 'Gebruikt in de modus Auto',
-      popup: 'Pop-up', showBar: 'Schemabalk', showGraph: 'Temperatuurgrafiek', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen',
+      popup: 'Pop-up', showBar: 'Schemabalk', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen',
       content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open',
       why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', howBoost: 'Zo werkt de boost', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
       noBoost: 'Deze thermostaat heeft geen boost.', admin: 'Alleen een beheerder kan dit instellen.', foreign: 'Er is al een ander script met de naam heater_boost. Er is niets gewijzigd.', failed: 'Dat is niet gelukt: {e}' },
@@ -2347,6 +2370,21 @@
     return hour * 60 + minute;
   };
 
+  function heaterToday(d) {
+    if (!d.boschWeek || d.climate.state !== 'auto' || !d.weekly.length) return [];
+    const days = readWeek(d);
+    const weekday = new Date().toLocaleDateString('en', { weekday: 'long', timeZone: d.hass.config.time_zone });
+    const day = days[DAYS.indexOf(weekday.toLowerCase())];
+    if (!day.rows && !day.writable) return [];
+    const start = midnight(days, day);
+    const slots = (day.rows || []).map(({ time, value }) => {
+      const [hour, minute] = time.split(':').map(Number);
+      return { from: hour * 60 + minute, degrees: value };
+    });
+    if (start != null) slots.unshift({ from: 0, degrees: start });
+    return slots;
+  }
+
   // The temperatures that the active schedules set today, from midnight to midnight.
   class DayBar {
     constructor() {
@@ -2361,12 +2399,11 @@
       this.root.append(this.title, this.blocks, below);
     }
 
-    update({ hass, text, color, schedules }) {
-      const slots = schedules.list.filter((s) => s.on && isToday(hass, s.st)).flatMap((s) => s.slots).filter((s) => Number.isFinite(s.from)).sort((a, b) => a.from - b.from);
+    update({ hass, color }, slots, title) {
       this.root.hidden = !slots.length;
       if (!slots.length) return;
       this.root.style.setProperty('--color', color);
-      this.title.textContent = text.today;
+      this.title.textContent = title;
       const DAY_MINUTES = 1440;
       const now = minutesOfDay(hass);
       const degrees = slots.map((s) => s.degrees).filter(Number.isFinite);
@@ -2399,7 +2436,6 @@
   const DAY = 24 * 60 * 60 * 1000;
   const STEPS = 96; // One point of the line for every 15 minutes.
   const WIDTH = 1000; // Stretched to the width of the pop-up.
-  const HEIGHT = 104;
 
   // Room and target temperature of the last 24 hours, with the times of heating. Home Assistant's own graph shows the same,
   // but is made for a whole card.
@@ -2412,8 +2448,7 @@
       this.plot.append(this.drawing, this.line = el('div', 'at', { hidden: true }), this.dot = el('div', 'dot', { hidden: true }), this.bubble.root);
       this.times = el('div', 'times');
       this.legend = el('div', 'legend');
-      this.title = el('h3');
-      this.root.append(this.title, this.plot, this.times, this.legend);
+      this.root.append(this.plot, this.times, this.legend);
       const follow = (ev) => {
         const { left, width } = this.plot.getBoundingClientRect();
         this._point(Math.floor(((ev.clientX - left) / width) * STEPS));
@@ -2439,7 +2474,6 @@
         this.boosts = [];
         const now = Date.now();
         const heats = !!button || 'hvac_action' in climate.attributes;
-        this.title.textContent = text.day;
         this.plot.ariaLabel = `${text.room}, ${text.target}`;
         this.legend.append(...[['room', text.room], ['target', text.target], heats && ['heating', hass.formatEntityAttributeValue(climate, 'hvac_action', 'heating')]]
           .filter(Boolean).map(([kind, textContent]) => el('span', kind, { textContent })));
@@ -2655,17 +2689,49 @@
         list.push(this._link(text.schedule, (now) => this._schedulePage(now), (now) => ({ name: d.weekly.length ? 'Scheduler' : text.schedule, icon: 'mdi:calendar-clock',
           color: now.schedules.next ? now.color : OFF, state: now.schedules.next ? now.schedules.next.text : text.off })));
       }
-      if (showHistory(d.hass, id)) list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, () => ({ name: d.hass.localize('ui.dialogs.more_info_control.history') || text.history, icon: 'mdi:chart-line' })));
+      if (showHistory(d.hass, id)) {
+        const name = d.hass.localize('ui.dialogs.more_info_control.history') || text.history;
+        const label = () => ({ name, icon: 'mdi:chart-line' });
+        if (hasHistory(d.hass)) {
+          list.push(this._link(d.name, (now) => this._historyPage(now, name), label));
+        } else {
+          list.push(this._row({ arrow: true, onInfo: { tap: () => this._openEntity('ha-more-info-history-and-logbook', id) } }, label));
+        }
+      }
       if (d.settings) list.push(this._link(text.settings, (now) => this._settingsPage(now), () => ({ name: text.settings, icon: 'mdi:cog' })));
       if (d.device) list.push(this._link(text.device, (now) => this._devicePage(now), (now) => ({ name: text.device, icon: 'mdi:information-outline',
         state: numberOf(now.battery) === undefined ? undefined : `${text.battery} ${now.percent(numberOf(now.battery))}` })));
       // Only to look at, so they are apart from the rows that open something.
-      const { schedule_bar: bar, temperature_graph: graph } = this.params.config;
-      const pictures = [bar !== false && new DayBar(), graph !== false && hasHistory(d.hass) && new TemperatureGraph()].filter(Boolean);
-      const root = el('div', 'pictures');
-      root.append(el('hr'), ...pictures.map((picture) => picture.root));
-      list.push({ root, update: (now) => pictures.forEach((picture) => picture.update(now)) });
+      if (this.params.config.schedule_bar !== false) {
+        const heater = new DayBar();
+        const scheduler = new DayBar();
+        const root = el('div', 'pictures');
+        root.append(el('hr'), heater.root, scheduler.root);
+        list.push({ root, update: (now) => {
+          const { hass, schedules } = now;
+          const internal = heaterToday(now);
+          const external = schedules.list.filter((s) => s.on && isToday(hass, s.st)).flatMap((s) => s.slots).filter((s) => Number.isFinite(s.from)).sort((a, b) => a.from - b.from);
+          const both = internal.length && external.length;
+          heater.update(now, internal, both ? text.today + ' · ' + text.weekly : text.today);
+          scheduler.update(now, external, both ? text.today + ' · Scheduler' : text.today);
+        } });
+      }
       return { rows: list };
+    }
+
+    _historyPage({ hass, climate }, title) {
+      const entityId = climate.entity_id;
+      const heading = el('div', 'history-heading');
+      const query = new URLSearchParams({ entity_id: entityId, start_date: new Date(Date.now() - DAY).toISOString(), back: '1' });
+      heading.append(el('h2', '', { textContent: title }), el('a', '', {
+        href: '/history?' + query, textContent: hass.localize('ui.dialogs.more_info_control.show_more') || 'Show more',
+      }));
+      const rows = [{ root: heading }, new TemperatureGraph()];
+      if (hass.config.components.includes('logbook')) {
+        const root = el('ha-more-info-logbook', '', { entityId });
+        rows.push({ root, update: (now) => { root.hass = now.hass; } });
+      }
+      return { rows };
     }
 
     _schedulePage(d) {
@@ -2883,7 +2949,6 @@
         contentSection(text),
         section('popup_section', 'mdi:card-text-outline', [
           { name: 'schedule_bar', selector: { boolean: {} } },
-          { name: 'temperature_graph', selector: { boolean: {} } },
         ]),
         section('window_section', 'mdi:window-open-variant', [
           { name: 'windows', selector: { entity: { multiple: true, filter: { domain: 'binary_sensor', device_class: ['window', 'door', 'opening'] } } } },
@@ -2891,17 +2956,18 @@
       ],
       boost: [{ name: 'boost_minutes', selector: { select: { multiple: true, options: [15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: formatMinutes(n, language) })) } } }],
       last: [interactionsSection()],
-      texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, temperature_graph: text.showGraph, boost_minutes: text.times },
+      texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, boost_minutes: text.times },
         { windows: text.windowsHint, schedule_bar: text.barHint }),
     };
   }
 
   class HeaterTileEditor extends TileEditor {
-    get _onByDefault() { return [...super._onByDefault, 'schedule_bar', 'temperature_graph']; }
+    get _onByDefault() { return [...super._onByDefault, 'schedule_bar']; }
 
     // Empty lists are the default, too.
     _clean(config) {
       const result = super._clean(config);
+      delete result.temperature_graph;
       for (const key of ['windows', 'boost_minutes']) if (result[key] && !result[key].length) delete result[key];
       return result;
     }

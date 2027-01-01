@@ -154,17 +154,52 @@ test('Schedules can be switched', async ({ card }) => {
   await card.leave();
   // One schedule is left in the bar.
   await expect(bar).toHaveCount(3);
+  const week = Object.fromEntries(['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
+    .map(day => ['weekly_schedule_' + day, '06:00/21 22:00/17']));
+  await home.change('guest', { climate: { mode: 'auto' }, text: week });
+  const titles = card.dialog.locator('.day:visible h3');
+  await expect(titles).toHaveText(['Schedule today · Heater schedule', 'Schedule today · Scheduler']);
+  await expect(card.dialog.locator('.day:visible').first().locator('.blocks span')).toHaveText(['17°', '21°', '17°']);
   await home.call('switch', 'turn_off', { entity_id: 'switch.schedule_guest' });
+  await expect(titles).toHaveText(['Schedule today']);
+  await expect(bar).toHaveText(['17°', '21°', '17°']);
+  await home.change('guest', { climate: { mode: 'heat' } });
   await expect(card.dialog.locator('.day:visible')).toHaveCount(0);
   await expect(card.row('Scheduler').locator('.state')).toHaveText('Off');
 });
 
 test('The graph shows its values', async ({ page, context, card }) => {
-  await card.open('bedroom');
+  await card.open('legacy-graph');
   await page.evaluate(require('./day.js'));
   await card.popUp();
+  await expect(card.dialog.locator('.temperatures')).toHaveCount(0);
+  await card.enter('History');
+  const heading = card.dialog.locator('.history-heading');
+  const activity = card.dialog.locator('ha-more-info-logbook');
+  await expect(heading.locator('h2')).toHaveText('History');
+  await expect(activity.locator('h2')).toHaveText('Activity');
+  await expect(card.dialog.getByRole('link', { name: 'Show more' })).toHaveCount(2);
+  const more = heading.locator('a');
+  await expect(more).toHaveAttribute('href', /^\/history\?entity_id=climate.heater_bedroom&start_date=.+&back=1$/);
+  await expect(card.dialog.locator('ha-more-info-history')).toHaveCount(0);
   const plot = card.dialog.locator('.temperatures .plot');
   await expect(plot.locator('svg').first()).toBeVisible();
+  for (const element of [plot, plot.locator('svg').first()]) {
+    expect((await element.boundingBox()).height).toBeCloseTo(119.6 * 1.15, 1);
+  }
+  const style = node => {
+    const css = getComputedStyle(node);
+    return [css.font, css.color, css.textDecorationLine];
+  };
+  for (const tag of ['h2', 'a']) {
+    const first = heading.locator(tag);
+    const second = activity.locator(tag);
+    expect(await first.evaluate(style)).toEqual(await second.evaluate(style));
+    const edge = node => node.getBoundingClientRect()[node.localName === 'a' ? 'right' : 'left'];
+    expect(await first.evaluate(edge)).toBeCloseTo(await second.evaluate(edge), 0);
+  }
+  const legend = await card.dialog.locator('.temperatures .legend').boundingBox();
+  expect((await activity.locator('h2').boundingBox()).y - legend.y - legend.height).toBeGreaterThanOrEqual(24);
   await plot.scrollIntoViewIfNeeded();
   const bubble = plot.locator('.bubble');
   // The pop-up may still be moving, so the place is measured again until the mouse is over the graph.

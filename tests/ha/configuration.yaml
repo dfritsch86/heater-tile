@@ -6,6 +6,7 @@ homeassistant:
   time_zone: Europe/Berlin
 frontend:
 history:
+logbook:
 timer:
 script: !include scripts.yaml
 logger:
