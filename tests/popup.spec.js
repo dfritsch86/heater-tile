@@ -13,6 +13,27 @@ test.describe('Heater', () => {
     await card.open('attic');
   });
 
+  test('header power switches the device independently of the slider or target', async ({ card }) => {
+    await card.popUp();
+    const button = card.dialog.locator('.header-power');
+    await button.click();
+    await expectState('climate.heater_attic').toBe('off');
+    await expect(card.dialog.locator('.power-heading h2')).toHaveText('Off');
+    await button.click();
+    await expectState('climate.heater_attic').not.toBe('off');
+  });
+
+  test('header power can be hidden without changing the mode or target', async ({ card }) => {
+    await card.tile().evaluate(tile => tile.setConfig({ ...tile._config, show_power_button: false }));
+    await card.popUp();
+    const header = card.dialog.locator('.heater-heading');
+    await expect(header.locator('.header-power')).toBeHidden();
+    await expect(header.locator('strong:visible')).toHaveText(['18.5 °C', '65%']);
+    await expect(card.row('Mode')).toBeVisible();
+    await expect(card.row('Target').locator('ha-control-number-buttons')).toBeVisible();
+    expect(await home.value('climate.heater_attic')).toBe('heat');
+  });
+
   test('is set on the tile', async ({ card }) => {
     await text(card).toBe('Heating · 18.5 °C');
     await plus(card.tile());
@@ -36,20 +57,39 @@ test.describe('Heater', () => {
     await expect(card.row('Replace batteries')).toBeVisible();
   });
 
+  test('heater heading keeps the readings separate from the target', async ({ card, page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await card.popUp();
+    const header = card.dialog.locator('.heater-heading');
+    await expect(header.locator('h2')).toHaveText('Heating');
+    await expect(header.locator('p')).toHaveText('Manual mode');
+    await expect(header.locator('strong:visible')).toHaveText(['18.5 °C', '65%']);
+    await expect(card.row('Target').locator('ha-control-number-buttons')).toBeVisible();
+    await home.change('attic', { climate: { mode: 'auto', action: 'idle' }, sensor: { pi_heating_demand: 0 } });
+    await expect(header.locator('h2')).toHaveText('Idle');
+    await expect(header.locator('p')).toHaveText('Auto');
+    await expect(header.locator('strong:visible').last()).toHaveText('0%');
+    await home.change('attic', { sensor: { pi_heating_demand: null } });
+    await expect(header.locator('strong:visible').last()).toHaveText('—');
+    await home.change('attic', { switch: { window_detection: true } });
+    await expect(header.locator('h2')).toHaveText('Heating paused');
+    expect(await header.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  });
+
   // The dashboard replaces or hides a tile while its pop-up is open, for example after a lost connection.
   test('stays up to date in the pop-up without its tile', async ({ card }) => {
     await card.popUp();
-    await expect(card.row('Target').locator('.state')).toHaveText(/^Heating/);
+    await expect(card.dialog.locator('.heater-heading h2')).toHaveText(/^Heating/);
     await cutOff(card.tile());
     await home.call('climate', 'set_hvac_mode', { entity_id: 'climate.heater_attic', hvac_mode: 'off' });
-    await expect(card.row('Target').locator('.state')).toHaveText(/^Off/);
+    await expect(card.dialog.locator('.heater-heading h2')).toHaveText(/^Off/);
     await card.row('Mode').getByRole('radio', { name: 'Heat' }).click();
     await expectState('climate.heater_attic').toBe('heat');
-    await expect(card.row('Target').locator('.state')).not.toHaveText(/^Off/);
+    await expect(card.dialog.locator('.heater-heading h2')).not.toHaveText(/^Off/);
     // Everything else follows too, on each page.
     const shows = (name, part) => expect.poll(async () => plain(await card.row(name).locator(part).textContent()));
     await home.change('attic', { climate: { room: 19.3 }, sensor: { battery: 40, pi_heating_demand: 30 } });
-    await shows('Target', '.state').toContain('19.3 °C');
+    await expect(card.dialog.locator('.heater-estimate strong')).toHaveText(['19.3 °C', '30%']);
     await shows('Device', '.state').toBe('Battery 40%');
     await card.enter('Device');
     await shows('Battery', '.state').toBe('40%');
@@ -305,4 +345,18 @@ test.describe('Office', () => {
     await card.tile().locator('ha-tile-container > .background').first().click(NAME);
     await expect(card.row('Heater fault')).toBeVisible();
   });
+});
+
+test('heater heading omits unsupported valve readings', async ({ card }) => {
+  await card.open('plain');
+  await card.popUp();
+  await expect(card.dialog.locator('.heater-estimate strong:visible')).toHaveCount(1);
+  await expect(card.dialog.locator('.heater-heading h2')).toHaveText('Heat');
+});
+
+test('heater heading leaves unavailable readings blank', async ({ card }) => {
+  await card.open('cellar');
+  await card.popUp();
+  await expect(card.dialog.locator('.heater-heading h2')).toHaveText('Unavailable');
+  await expect(card.dialog.locator('.heater-estimate strong:visible')).toHaveText(['—', '—']);
 });

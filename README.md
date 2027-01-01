@@ -52,6 +52,7 @@ entity: climate.bedroom
 | `state_content` | What the tile says below the name, one or a list of: `hvac_action`, `current_temperature`, `temperature` (the target), `next_change` (of the schedule), `valve`, `last_changed`, or an attribute of the thermostat (default: `hvac_action` and `current_temperature`) |
 | `hide_state` | `true` leaves only the name |
 | `show_problems` | `false` leaves errors and warnings to the pop-up: no badge on the icon, and the usual text below the name (default: `true`) |
+| `show_power_button` | `false` hides the power button in the pop-up header. The mode selector stays available (default `true`). |
 | `schedule_bar` | `false` hides both schedule bars in the pop-up (default: `true`) |
 | `windows` | A list of window sensors to watch (default: the window sensors in the same area as the heater) |
 | `boost_minutes` | Up to three times for the boost buttons (default: `[60, 120]`). Needs the [boost to be set up](#how-the-boost-works) |
@@ -73,7 +74,7 @@ Under **Content → Deep link**, enter a unique name such as `heater` (YAML opti
 
 ## The pop-up
 
-What you need most comes first. Heater schedule, Scheduler, Settings and Device open directly from the first page. Settings includes valve calibration when supported. Device shows readings such as battery level and valve position.
+The header shows heating status, mode, room temperature and valve opening when available. When the thermostat supports both power commands, you can hide the header button under **Pop-up → Show power button**. Set the target temperature with the − and + buttons below it. Heater schedule, Scheduler, Settings and Device open directly from the first page. Settings includes valve calibration when supported. Device shows readings such as battery level and valve position.
 
 ![The pages for schedule, settings and device](https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/pages.png)
 
@@ -197,7 +198,7 @@ Each column shows one day. Tap or drag on the calendar to see the exact times an
 
 <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/weekly-split.png" width="295" alt="Schedule blocks with a shared time axis"> <img src="https://raw.githubusercontent.com/dfritsch86/heater-tile/main/images/weekly-split-edit.png" width="295" alt="Editing weekend times and previewing the overnight temperatures">
 
-**Import from another heater** replaces the draft with a complete week from another compatible Bosch thermostat. The source heater stays unchanged.
+**Import from another heater** copies scheduled days from another compatible Bosch thermostat into your draft. Blank days leave your draft unchanged. Fill any remaining gaps before saving. The source heater stays unchanged.
 
 **Save to heater** sends only the changed days. Going back from a block drops its unapplied edits. Leaving **Edit schedule** or closing the pop-up before saving drops the whole draft.
 

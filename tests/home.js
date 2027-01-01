@@ -9,6 +9,7 @@ const view = (path_, cards) => ({ title: path_, path: path_, type: 'sections', s
 const climate = (name) => `climate.heater_${name}`;
 const DASHBOARD = { views: [
   view('legacy-graph', [card({ entity: climate('bedroom'), temperature_graph: false })]),
+  view('power-hidden', [card({ entity: climate('bedroom'), show_power_button: false })]),
   view('tiles', HEATERS.map((name) => card({ entity: climate(name) }))),
   view('deep-link', [{ type: 'custom:heater-tile', entity: climate('bedroom'), deep_link: 'tile-details' }]),
   ...[...HEATERS, ...CHANGED].map((name) => view(name, [card({ entity: climate(name) })])),

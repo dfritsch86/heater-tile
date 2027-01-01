@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 (2027-01-01)
+
+- Import scheduled days from another compatible heater. Blank days leave your draft unchanged.
+- See room temperature and valve opening above the target control. Hide the power button independently of the mode selector.
+
 ## 0.14.0 (2027-01-01)
 
 - Open History for a larger temperature graph and see thermostat and Scheduler timelines together.

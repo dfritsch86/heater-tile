@@ -44,6 +44,7 @@ HEATERS = {
     "bathroom": heater("Heater Bathroom", "Bathroom", climate={"mode": "off", "action": "off", "room": 17.5}),
     # With a schedule of its own.
     "hall": heater("Heater Hall", "Hall", climate={"mode": "auto"}, text={f"weekly_schedule_{day}": ("06:00/20 08:30/17 17:00/21 22:00/17" if day in DAYS[:5] else "08:00/21 23:00/17") for day in DAYS}),
+    "entrance": heater("Heater Entrance", "Entrance", text={f"weekly_schedule_{day}": ("06:20/21" if day in DAYS[:5] else "") for day in DAYS}),
     "cellar": heater("Heater Cellar", "Cellar", available=False),
     # Another make: a thermostat and nothing else.
     "plain": heater("Plain thermostat", "Living room", climate={"modes": ["off", "heat", "cool", "heat_cool"], "action": None}, switch=None, select=None, number=None,

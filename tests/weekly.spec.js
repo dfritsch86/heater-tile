@@ -31,6 +31,15 @@ test('Weekly schedule creates two groups, moves only Friday and rejects stale ed
   await click('Import');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(dialog.locator('.group:visible')).toHaveText(['Mon, Tue, Wed, Thu, Fri', 'Sat, Sun']);
+  // A weekday-only source should leave Hall's weekend in the unsaved draft.
+  await click('Import from another heater');
+  await source.click();
+  await expect(source.getByRole('menuitem', { name: 'Heater Kitchen' })).toHaveCount(0);
+  await source.getByRole('menuitem', { name: 'Heater Entrance', exact: true }).click();
+  await click('Import');
+  await expect(dialog.locator('.group:visible')).toHaveText(['Mon, Tue, Wed, Thu, Fri', 'Sat, Sun']);
+  await expect(dialog.locator('.timeline:visible').first().getByRole('button', { name: /06:20–24:00/ }).first()).toBeVisible();
+  await expect(dialog.locator('.timeline:visible').last().getByRole('button', { name: /08:00–23:00/ }).first()).toBeVisible();
   expect(await day('monday')).toBe('');
   await expect(save).toBeEnabled();
   await card.leave();

@@ -52,5 +52,6 @@ test('Native behavior with a number format independent of language', async ({ ca
   });
   await expect(card.state()).toContainText('20,0');
   await card.popUp();
-  await expect(card.row('Target')).toContainText('20,0');
+  await expect(card.dialog.locator('.heater-estimate')).toContainText('20,0');
+  await expect(card.row('Target')).toContainText('18,5');
 });

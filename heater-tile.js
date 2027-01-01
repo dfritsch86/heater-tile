@@ -7,7 +7,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.14.0';
+  const VERSION = '0.15.0';
 
   const README = 'https://github.com/dfritsch86/heater-tile';
 
@@ -741,6 +741,13 @@
     }
 
     closeDialog() {
+      // On browser or Companion Back, HA has already popped its dialog entry.
+      // Restore just that entry and tell the manager to keep us on its stack.
+      if (this._dialog?.open && this._views.length > 1 && history.state?.opensDialog) {
+        history.pushState({ dialog: this.localName }, '');
+        this._goBack();
+        return false;
+      }
       if (this._dialog) this._dialog.open = false;
       return true;
     }
@@ -1128,6 +1135,68 @@
     };
   };
 
+  // Status and program on the left. Keep each reading with its label on the right.
+  const headingStyle = (name) => `
+    .${name}-heading { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 3px 0; }
+    .${name}-heading .status-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%;
+      color: var(--status-color); background: color-mix(in srgb, var(--status-color) 20%, transparent); }
+    .${name}-labels { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .${name}-labels:has(> .${name}-estimate:not([hidden])) {
+      display: grid; grid-template-columns: minmax(0, 1fr) var(--reading-width, 55%);
+      align-items: center; column-gap: 12px;
+    }
+    .${name}-heading h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.25; align-self: end; }
+    .${name}-heading p { margin: 0; color: var(--secondary-text-color); font-size: 13px; line-height: 18px; align-self: start; }
+    .${name}-estimate { grid-column: 2; grid-row: 1 / 3; display: grid; gap: 4px; min-width: 0;
+      color: var(--secondary-text-color); font-size: 13px; }
+    .${name}-estimate > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .${name}-estimate strong { color: var(--color); font-size: 17px; font-weight: 600; text-align: end;
+      font-variant-numeric: tabular-nums; overflow-wrap: normal; flex-shrink: 0; max-width: 60%; }
+    @media (max-width: 365px) {
+      .${name}-heading { gap: 8px; }
+      .${name}-labels:has(> .${name}-estimate:not([hidden])) { column-gap: 8px; grid-template-columns: minmax(0, 1fr) var(--reading-width, 58%); }
+    }
+  `;
+  // Let the status and the readings wrap as units. Reserve the trailing 42 px
+  // for power even when a long scene name pushes the readings to a second line.
+  const powerHeadingStyle = (name) => headingStyle(name) + `
+    .power-heading { position: relative; container: heading / inline-size; flex-wrap: wrap;
+      gap: 10px 12px; --power-space: 54px; }
+    .power-heading:has(.header-power[hidden]) { --power-space: 0px; }
+    .power-heading .header-power { position: absolute; inset-inline-end: 0; top: min(50%, 31px); transform: translateY(-50%);
+      width: 42px; height: 42px; pointer-events: auto; }
+    .power-heading .header-power[hidden], .power-heading [hidden] { display: none; }
+    .power-heading .heading-status { display: flex; align-items: center; gap: 12px; min-height: 42px;
+      flex: 100 1 max-content; min-width: 0; max-width: calc(100% - var(--power-space)); }
+    .power-heading .${name}-labels { flex: 1 1 auto; }
+    .power-heading .${name}-estimate { flex: 1 1 max-content; min-width: 144px;
+      max-width: calc(100% - var(--power-space)); margin-inline-end: var(--power-space); line-height: 20px; }
+    .power-heading .${name}-estimate strong { font-size: 16px; overflow-wrap: anywhere; }
+    .power-heading .${name}-estimate > div { overflow-wrap: anywhere; }
+    @container heading (max-width: 339px) {
+      .power-heading .header-power { top: 3px; transform: none; }
+      .power-heading .${name}-estimate { flex-basis: 100%; max-width: 100%; margin: 0;
+        grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+      .power-heading .${name}-estimate > div { flex-direction: column; gap: 2px; line-height: 18px; }
+      .power-heading .${name}-estimate strong { max-width: 100%; font-size: 17px; line-height: 20px; text-align: start; }
+    }
+  `;
+
+  function powerHeading(root, status, readings, toggle) {
+    root.classList.add('power-heading');
+    status.classList.add('heading-status');
+    const power = el('ha-control-button', 'header-power');
+    power.append(el('ha-icon', '', { icon: 'mdi:power' }));
+    power.onclick = () => {
+      if (power.isConnected && !power.hidden && !power.disabled) toggle();
+    };
+    root.append(status, readings, power);
+    return (label, available, supported = true) => {
+      power.label = power.ariaLabel = label;
+      power.hidden = !supported;
+      power.disabled = !available || !supported;
+    };
+  }
   // Bosch BTH-RA via Zigbee2MQTT. Temperatures on the wire are always Celsius.
   // https://www.zigbee2mqtt.io/devices/BTH-RA.html
   const WEEK_STYLE = `
@@ -1427,7 +1496,7 @@
           !isBoschWeek(hass.devices[entry.device_id]) || !isKnown(hass.states[id])) continue;
       const ids = functionsOf(hass, id);
       const days = readWeek({ language: hass.language, get: (key) => hass.states[ids[key]] });
-      if (days.every((day) => day.writable && day.rows)) {
+      if (days.every((day) => day.writable) && days.some((day) => day.rows)) {
         sources.set(id, { name: hass.states[id].attributes.friendly_name || id, days });
       }
     }
@@ -1526,7 +1595,7 @@
           if (!active() || busy) return;
           for (const day of days) {
             const { rows, value } = source[day.index];
-            Object.assign(day, { rows, value });
+            if (rows) Object.assign(day, { rows, value });
           }
           render();
         });
@@ -1681,6 +1750,9 @@
 
   const HEIGHT = 137.54; // History plot and SVG coordinates, in pixels.
   const STYLE = `${BASE_STYLE} ${WEEK_STYLE}
+    ${powerHeadingStyle('heater')}
+    .heater-estimate strong { color: color-mix(in srgb, var(--color) 65%, var(--primary-text-color)); }
+    .heater-estimate > div[hidden] { display: none; }
     /* Another card inside the pop-up, without a frame of its own. */
     .scheduler { margin: 0 -16px; --ha-card-border-width: 0; --ha-card-box-shadow: none; --ha-card-background: transparent; }
     /* What the schedules plan for today. */
@@ -1760,7 +1832,7 @@
   // The words Home Assistant has no translation for. Everything else comes from it.
   const TEXT = {
     en: { boost: 'Boost', stop: 'Stop', upTo: 'up to {n}', schedule: 'Schedule', editSchedules: 'Edit schedules', at: '{v} at {t}', today: 'Schedule today', history: 'History', now: 'now',
-      paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
+      manualMode: 'Manual mode', paused: 'Heating paused', windowOpen: 'Window open', windowHeating: 'Window open while heating', batteryLow: 'Battery low', batteries: 'Replace batteries', needsCalibration: 'Valve needs calibration', fault: 'Heater fault',
       controls: 'Controls', display: 'Display', childLock: 'Child lock', windowMode: 'Pause heating now', windowModeHint: 'to air the room', shows: 'Display shows', room: 'Room', target: 'Target', brightness: 'Display brightness', displayOff: 'Display stays on', rotate: 'Upside down',
       offset: 'Temperature offset', sensor: 'External room sensor', valve: 'Valve open', calibration: 'Valve calibration', requested: 'Calibration requested', calibrate: 'Calibrate', calibrateAsk: 'Calibrate the valve now? The heater moves its valve for a few minutes.',
       adapt: { none: 'Not done yet', ready_to_calibrate: 'Needed', calibration_in_progress: 'Running', error: 'Failed', success: 'Done' }, battery: 'Battery',
@@ -1769,8 +1841,8 @@
       inactiveWeek: 'Schedule inactive', followWeek: 'Set {mode} to {auto} to follow this schedule.',
       slotHint: 'Tap or drag to see details.',
       importWeek: 'Import from another heater', importDraft: 'Import', cancelImport: 'Cancel',
-      importHint: 'Choose a Bosch Radiator Thermostat II. Import replaces your draft only.',
-      noSource: 'No other compatible heater has a complete schedule.',
+      importHint: 'Only scheduled days are copied into your draft. Other days stay unchanged.',
+      noSource: 'No other compatible heater has a schedule.',
       missingWeek: 'To save, add a schedule for {days}.',
       editWeek: 'Edit schedule',
       addBlock: 'Add block',
@@ -1796,12 +1868,13 @@
       stale: 'Schedule changed or unavailable. Reopen the editor.',
       confirmed: 'Confirmed',
       unconfirmed: 'Not confirmed. Check the week before retrying.', weeklyHint: 'Used in Auto mode',
+      showPowerButton: 'Show power button',
       popup: 'Pop-up', showBar: 'Schedule bar', barHint: 'Shown on days with an active schedule for this heater.', entity: 'Heater', windows: 'Windows', windowsHint: 'Default: the window sensors in the same room. An open one is shown while the heater is on.', times: 'Times on the buttons',
       content: 'Default: heating and room temperature. A problem takes their place.', cAction: 'Heating or idle', cRoom: 'Room temperature', cTarget: 'Target temperature', cNext: 'Next schedule change', cValve: 'Valve open',
       why: 'This heater ends a boost by itself after 5 minutes. For longer times, Home Assistant has to keep it going.', creates: 'This will be created:', aTimer: 'a timer for this heater', aScript: 'a script for all heaters', howBoost: 'How the boost works', setUp: 'Set up boost', ready: 'Longer boosts are set up for this heater and work right away, even without saving the card.', newer: 'There is a newer version of the script.', renew: 'Update script', remove: 'Remove boost', sure: 'Really remove?',
       noBoost: 'This heater has no boost.', admin: 'Only an administrator can set this up.', foreign: 'There already is another script called heater_boost, so nothing was changed.', failed: 'That did not work: {e}' },
     de: { boost: 'Boost', stop: 'Stopp', upTo: 'bis zu {n}', schedule: 'Zeitplan', editSchedules: 'Zeitpläne bearbeiten', at: '{v} um {t}', today: 'Zeitplan heute', history: 'Verlauf', now: 'jetzt',
-      paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
+      manualMode: 'Manueller Modus', paused: 'Heizen pausiert', windowOpen: 'Fenster offen', windowHeating: 'Fenster offen beim Heizen', batteryLow: 'Batterie schwach', batteries: 'Batterien wechseln', needsCalibration: 'Ventil muss kalibriert werden', fault: 'Fehler am Thermostat',
       controls: 'Bedienung', display: 'Display', childLock: 'Kindersicherung', windowMode: 'Heizen jetzt pausieren', windowModeHint: 'zum Lüften', shows: 'Display zeigt', room: 'Raum', target: 'Ziel', brightness: 'Displayhelligkeit', displayOff: 'Display bleibt an', rotate: 'Kopfüber',
       offset: 'Temperaturkorrektur', sensor: 'Externer Raumsensor', valve: 'Ventil offen', calibration: 'Ventilkalibrierung', requested: 'Kalibrierung angefordert', calibrate: 'Kalibrieren', calibrateAsk: 'Ventil jetzt kalibrieren? Das Thermostat bewegt das Ventil einige Minuten lang.',
       adapt: { none: 'Noch nicht erfolgt', ready_to_calibrate: 'Nötig', calibration_in_progress: 'Läuft', error: 'Fehlgeschlagen', success: 'Erledigt' }, battery: 'Batterie',
@@ -1810,8 +1883,8 @@
       inactiveWeek: 'Heizplan inaktiv', followWeek: 'Stelle {mode} auf {auto}, um den Heizplan zu nutzen.',
       slotHint: 'Für Details tippen oder ziehen.',
       importWeek: 'Von anderer Heizung importieren', importDraft: 'Importieren', cancelImport: 'Abbrechen',
-      importHint: 'Wähle ein Bosch Heizkörper-Thermostat II. Der Import ersetzt nur deinen Entwurf.',
-      noSource: 'Keine andere passende Heizung hat einen vollständigen Heizplan.',
+      importHint: 'Nur Tage mit Heizplan werden in deinen Entwurf übernommen. Andere Tage bleiben unverändert.',
+      noSource: 'Keine andere passende Heizung hat einen Heizplan.',
       missingWeek: 'Zum Speichern fehlt der Heizplan für {days}.',
       editWeek: 'Heizplan bearbeiten',
       addBlock: 'Block hinzufügen',
@@ -1837,12 +1910,13 @@
       stale: 'Plan geändert oder nicht verfügbar. Editor erneut öffnen.',
       confirmed: 'Bestätigt',
       unconfirmed: 'Nicht bestätigt. Vor erneutem Versuch die Woche prüfen.', weeklyHint: 'Gilt im Modus Auto',
+      showPowerButton: 'Ein/Aus-Taste anzeigen',
       popup: 'Pop-up', showBar: 'Zeitplan-Balken', barHint: 'Erscheint an Tagen mit einem aktiven Zeitplan für dieses Thermostat.', entity: 'Thermostat', windows: 'Fenster', windowsHint: 'Standard: die Fenstersensoren im selben Raum. Ein offenes wird angezeigt, solange geheizt wird.', times: 'Zeiten auf den Tasten',
       content: 'Standard: Heizen und Raumtemperatur. Ein Problem steht an ihrer Stelle.', cAction: 'Heizt oder inaktiv', cRoom: 'Raumtemperatur', cTarget: 'Zieltemperatur', cNext: 'Nächste Änderung im Zeitplan', cValve: 'Ventil offen',
       why: 'Dieses Thermostat beendet einen Boost nach 5 Minuten selbst. Für längere Zeiten muss Home Assistant ihn fortsetzen.', creates: 'Das wird angelegt:', aTimer: 'ein Timer für dieses Thermostat', aScript: 'ein Skript für alle Thermostate', howBoost: 'So funktioniert der Boost', setUp: 'Boost einrichten', ready: 'Längere Boosts sind für dieses Thermostat eingerichtet und funktionieren sofort, auch ohne die Karte zu speichern.', newer: 'Es gibt eine neuere Version des Skripts.', renew: 'Skript aktualisieren', remove: 'Boost entfernen', sure: 'Wirklich entfernen?',
       noBoost: 'Dieses Thermostat hat keinen Boost.', admin: 'Das kann nur ein Administrator einrichten.', foreign: 'Es gibt schon ein anderes Skript namens heater_boost. Es wurde nichts geändert.', failed: 'Das hat nicht geklappt: {e}' },
     es: { boost: 'Boost', stop: 'Parar', upTo: 'hasta {n}', schedule: 'Horario', editSchedules: 'Editar horarios', at: '{v} a las {t}', today: 'Horario de hoy', history: 'Historial', now: 'ahora',
-      paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
+      manualMode: 'Modo manual', paused: 'Calefacción en pausa', windowOpen: 'Ventana abierta', windowHeating: 'Ventana abierta al calentar', batteryLow: 'Batería baja', batteries: 'Cambiar pilas', needsCalibration: 'Hay que calibrar la válvula', fault: 'Fallo del termostato',
       controls: 'Controles', display: 'Pantalla', childLock: 'Bloqueo infantil', windowMode: 'Pausar calefacción ahora', windowModeHint: 'para ventilar', shows: 'La pantalla muestra', room: 'Actual', target: 'Objetivo', brightness: 'Brillo de pantalla', displayOff: 'Pantalla encendida', rotate: 'Boca abajo',
       offset: 'Corrección de temperatura', sensor: 'Sensor externo', valve: 'Válvula abierta', calibration: 'Calibración de válvula', requested: 'Calibración solicitada', calibrate: 'Calibrar', calibrateAsk: '¿Calibrar la válvula ahora? El termostato la moverá durante unos minutos.',
       adapt: { none: 'Sin hacer', ready_to_calibrate: 'Necesaria', calibration_in_progress: 'En curso', error: 'Fallida', success: 'Hecha' }, battery: 'Batería',
@@ -1851,8 +1925,8 @@
       inactiveWeek: 'Horario inactivo', followWeek: 'Cambia {mode} a {auto} para seguir este horario.',
       slotHint: 'Toca o arrastra para ver detalles.',
       importWeek: 'Importar de otro radiador', importDraft: 'Importar', cancelImport: 'Cancelar',
-      importHint: 'Elige un termostato de radiador Bosch II. Solo se sustituirá el borrador.',
-      noSource: 'Ningún otro radiador compatible tiene un horario completo.',
+      importHint: 'Solo se copian al borrador los días con horario. Los demás días no cambian.',
+      noSource: 'Ningún otro radiador compatible tiene un horario.',
       missingWeek: 'Para guardar, añade un horario para {days}.',
       editWeek: 'Editar horario',
       addBlock: 'Añadir bloque',
@@ -1878,12 +1952,13 @@
       stale: 'Horario cambiado o no disponible. Vuelve a abrir el editor.',
       confirmed: 'Confirmado',
       unconfirmed: 'Sin confirmar. Revisa la semana antes de reintentar.', weeklyHint: 'Se usa en modo Auto',
+      showPowerButton: 'Mostrar botón de encendido',
       popup: 'Ventana emergente', showBar: 'Barra del horario', barHint: 'Aparece los días con un horario activo para este termostato.', entity: 'Termostato', windows: 'Ventanas', windowsHint: 'Por defecto: los sensores de ventana de la misma habitación. Se avisa si hay una abierta con la calefacción encendida.', times: 'Tiempos de los botones',
       content: 'Por defecto: calefacción y temperatura actual. Un problema ocupa su lugar.', cAction: 'Calentando o inactivo', cRoom: 'Temperatura actual', cTarget: 'Temperatura objetivo', cNext: 'Próximo cambio del horario', cValve: 'Válvula abierta',
       why: 'Este termostato termina el boost por sí mismo a los 5 minutos. Para más tiempo, Home Assistant tiene que mantenerlo.', creates: 'Se creará:', aTimer: 'un temporizador para este termostato', aScript: 'un script para todos los termostatos', howBoost: 'Cómo funciona el boost', setUp: 'Configurar boost', ready: 'Los boosts largos están configurados para este termostato y ya funcionan, incluso sin guardar la tarjeta.', newer: 'Hay una versión más nueva del script.', renew: 'Actualizar script', remove: 'Quitar boost', sure: '¿Quitar de verdad?',
       noBoost: 'Este termostato no tiene boost.', admin: 'Solo un administrador puede configurarlo.', foreign: 'Ya existe otro script llamado heater_boost. No se ha cambiado nada.', failed: 'No ha funcionado: {e}' },
     fr: { boost: 'Boost', stop: 'Arrêter', upTo: 'jusqu\'à {n}', schedule: 'Programme', editSchedules: 'Modifier les programmes', at: '{v} à {t}', today: 'Programme du jour', history: 'Historique', now: 'maintenant',
-      paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
+      manualMode: 'Mode manuel', paused: 'Chauffage en pause', windowOpen: 'Fenêtre ouverte', windowHeating: 'Fenêtre ouverte, chauffage allumé', batteryLow: 'Batterie faible', batteries: 'Remplacer les piles', needsCalibration: 'Vanne à calibrer', fault: 'Défaut du thermostat',
       controls: 'Commandes', display: 'Écran', childLock: 'Sécurité enfant', windowMode: 'Suspendre le chauffage', windowModeHint: 'maintenant, pour aérer', shows: 'L\'écran affiche', room: 'Pièce', target: 'Cible', brightness: 'Luminosité de l\'écran', displayOff: 'Écran allumé', rotate: 'À l\'envers',
       offset: 'Correction de température', sensor: 'Capteur externe', valve: 'Vanne ouverte', calibration: 'Calibrage de la vanne', requested: 'Calibrage demandé', calibrate: 'Calibrer', calibrateAsk: 'Calibrer la vanne maintenant ? Le thermostat la fait bouger pendant quelques minutes.',
       adapt: { none: 'Pas encore fait', ready_to_calibrate: 'Nécessaire', calibration_in_progress: 'En cours', error: 'Échoué', success: 'Fait' }, battery: 'Batterie',
@@ -1892,8 +1967,8 @@
       inactiveWeek: 'Programme inactif', followWeek: 'Réglez {mode} sur {auto} pour suivre ce programme.',
       slotHint: 'Touchez ou faites glisser pour voir les détails.',
       importWeek: 'Importer depuis un autre radiateur', importDraft: 'Importer', cancelImport: 'Annuler',
-      importHint: 'Choisissez un thermostat de radiateur Bosch II. Seul le brouillon sera remplacé.',
-      noSource: 'Aucun autre radiateur compatible n’a de programme complet.',
+      importHint: 'Seuls les jours programmés sont copiés dans le brouillon. Les autres jours restent inchangés.',
+      noSource: 'Aucun autre radiateur compatible n’a de programme.',
       missingWeek: 'Pour enregistrer, ajoutez un programme pour {days}.',
       editWeek: 'Modifier le programme',
       addBlock: 'Ajouter un bloc',
@@ -1919,12 +1994,13 @@
       stale: 'Programme modifié ou indisponible. Rouvrez l’éditeur.',
       confirmed: 'Confirmé',
       unconfirmed: 'Non confirmé. Vérifiez la semaine avant de réessayer.', weeklyHint: 'Utilisé en mode Auto',
+      showPowerButton: 'Afficher le bouton marche/arrêt',
       popup: 'Fenêtre contextuelle', showBar: 'Barre du programme', barHint: 'Affichée les jours où un programme est actif pour ce thermostat.', entity: 'Thermostat', windows: 'Fenêtres', windowsHint: 'Par défaut : les capteurs de fenêtre de la même pièce. Une fenêtre ouverte est signalée quand le chauffage est allumé.', times: 'Durées des boutons',
       content: 'Par défaut : chauffage et température de la pièce. Un problème prend leur place.', cAction: 'En chauffe ou inactif', cRoom: 'Température de la pièce', cTarget: 'Température cible', cNext: 'Prochain changement', cValve: 'Vanne ouverte',
       why: 'Ce thermostat arrête un boost de lui-même après 5 minutes. Pour plus longtemps, Home Assistant doit le prolonger.', creates: 'Seront créés :', aTimer: 'un minuteur pour ce thermostat', aScript: 'un script pour tous les thermostats', howBoost: 'Comment fonctionne le boost', setUp: 'Configurer le boost', ready: 'Les boosts plus longs sont configurés pour ce thermostat et fonctionnent déjà, même sans enregistrer la carte.', newer: 'Une version plus récente du script existe.', renew: 'Mettre à jour le script', remove: 'Supprimer le boost', sure: 'Vraiment supprimer ?',
       noBoost: 'Ce thermostat n\'a pas de boost.', admin: 'Seul un administrateur peut le configurer.', foreign: 'Un autre script nommé heater_boost existe déjà. Rien n\'a été modifié.', failed: 'Cela n\'a pas fonctionné : {e}' },
     it: { boost: 'Boost', stop: 'Ferma', upTo: 'fino a {n}', schedule: 'Programma', editSchedules: 'Modifica programmi', at: '{v} alle {t}', today: 'Programma di oggi', history: 'Cronologia', now: 'ora',
-      paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
+      manualMode: 'Modalità manuale', paused: 'Riscaldamento in pausa', windowOpen: 'Finestra aperta', windowHeating: 'Finestra aperta col riscaldamento', batteryLow: 'Batteria scarica', batteries: 'Sostituisci le batterie', needsCalibration: 'Valvola da calibrare', fault: 'Guasto del termostato',
       controls: 'Comandi', display: 'Schermo', childLock: 'Blocco bambini', windowMode: 'Sospendi riscaldamento', windowModeHint: 'subito, per arieggiare', shows: 'Lo schermo mostra', room: 'Stanza', target: 'Obiettivo', brightness: 'Luminosità schermo', displayOff: 'Schermo acceso', rotate: 'Capovolto',
       offset: 'Correzione temperatura', sensor: 'Sensore esterno', valve: 'Valvola aperta', calibration: 'Calibrazione valvola', requested: 'Calibrazione richiesta', calibrate: 'Calibra', calibrateAsk: 'Calibrare la valvola adesso? Il termostato la muove per qualche minuto.',
       adapt: { none: 'Non ancora fatta', ready_to_calibrate: 'Necessaria', calibration_in_progress: 'In corso', error: 'Non riuscita', success: 'Fatta' }, battery: 'Batteria',
@@ -1933,8 +2009,8 @@
       inactiveWeek: 'Programma inattivo', followWeek: 'Imposta {mode} su {auto} per seguire il programma.',
       slotHint: 'Tocca o trascina per i dettagli.',
       importWeek: 'Importa da un altro radiatore', importDraft: 'Importa', cancelImport: 'Annulla',
-      importHint: 'Scegli un termostato per radiatore Bosch II. Verrà sostituita solo la bozza.',
-      noSource: 'Nessun altro radiatore compatibile ha un programma completo.',
+      importHint: 'Solo i giorni programmati vengono copiati nella bozza. Gli altri giorni restano invariati.',
+      noSource: 'Nessun altro radiatore compatibile ha un programma.',
       missingWeek: 'Per salvare, aggiungi un programma per {days}.',
       editWeek: 'Modifica programma',
       addBlock: 'Aggiungi blocco',
@@ -1960,12 +2036,13 @@
       stale: 'Programma cambiato o non disponibile. Riapri l’editor.',
       confirmed: 'Confermato',
       unconfirmed: 'Non confermato. Controlla la settimana prima di riprovare.', weeklyHint: 'Usato in modalità Auto',
+      showPowerButton: 'Mostra pulsante di accensione',
       popup: 'Finestra popup', showBar: 'Barra del programma', barHint: 'Appare nei giorni con un programma attivo per questo termostato.', entity: 'Termostato', windows: 'Finestre', windowsHint: 'Predefinito: i sensori delle finestre nella stessa stanza. Una aperta viene segnalata con il riscaldamento acceso.', times: 'Durate sui pulsanti',
       content: 'Predefinito: riscaldamento e temperatura della stanza. Un problema prende il loro posto.', cAction: 'In riscaldamento o inattivo', cRoom: 'Temperatura della stanza', cTarget: 'Temperatura obiettivo', cNext: 'Prossimo cambio del programma', cValve: 'Valvola aperta',
       why: 'Questo termostato termina da solo un boost dopo 5 minuti. Per tempi più lunghi deve prolungarlo Home Assistant.', creates: 'Verranno creati:', aTimer: 'un timer per questo termostato', aScript: 'uno script per tutti i termostati', howBoost: 'Come funziona il boost', setUp: 'Configura boost', ready: 'I boost più lunghi sono configurati per questo termostato e funzionano già, anche senza salvare la scheda.', newer: 'C\'è una versione più recente dello script.', renew: 'Aggiorna script', remove: 'Rimuovi boost', sure: 'Rimuovere davvero?',
       noBoost: 'Questo termostato non ha il boost.', admin: 'Solo un amministratore può configurarlo.', foreign: 'Esiste già un altro script chiamato heater_boost. Non è stato modificato nulla.', failed: 'Non ha funzionato: {e}' },
     nl: { boost: 'Boost', stop: 'Stop', upTo: 'tot {n}', schedule: 'Schema', editSchedules: 'Schema\'s bewerken', at: '{v} om {t}', today: 'Schema vandaag', history: 'Geschiedenis', now: 'nu',
-      paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
+      manualMode: 'Handmatige modus', paused: 'Verwarmen gepauzeerd', windowOpen: 'Raam open', windowHeating: 'Raam open tijdens verwarmen', batteryLow: 'Batterij bijna leeg', batteries: 'Batterijen vervangen', needsCalibration: 'Klep moet gekalibreerd worden', fault: 'Storing in de thermostaat',
       controls: 'Bediening', display: 'Scherm', childLock: 'Kinderslot', windowMode: 'Verwarmen nu pauzeren', windowModeHint: 'om te luchten', shows: 'Scherm toont', room: 'Kamer', target: 'Doel', brightness: 'Helderheid scherm', displayOff: 'Scherm blijft aan', rotate: 'Ondersteboven',
       offset: 'Temperatuurcorrectie', sensor: 'Externe kamersensor', valve: 'Klep open', calibration: 'Klepkalibratie', requested: 'Kalibratie aangevraagd', calibrate: 'Kalibreren', calibrateAsk: 'De klep nu kalibreren? De thermostaat beweegt de klep een paar minuten.',
       adapt: { none: 'Nog niet gedaan', ready_to_calibrate: 'Nodig', calibration_in_progress: 'Bezig', error: 'Mislukt', success: 'Klaar' }, battery: 'Batterij',
@@ -1974,8 +2051,8 @@
       inactiveWeek: 'Schema inactief', followWeek: 'Zet {mode} op {auto} om dit schema te volgen.',
       slotHint: 'Tik of sleep voor details.',
       importWeek: 'Importeren van een andere verwarming', importDraft: 'Importeren', cancelImport: 'Annuleren',
-      importHint: 'Kies een Bosch Radiatorthermostaat II. Alleen je concept wordt vervangen.',
-      noSource: 'Geen andere geschikte verwarming heeft een volledig schema.',
+      importHint: 'Alleen dagen met een schema worden naar je concept gekopieerd. Andere dagen blijven ongewijzigd.',
+      noSource: 'Geen andere geschikte verwarming heeft een schema.',
       missingWeek: 'Voeg een schema toe voor {days} om op te slaan.',
       editWeek: 'Schema bewerken',
       addBlock: 'Blok toevoegen',
@@ -2001,6 +2078,7 @@
       stale: 'Schema gewijzigd of niet beschikbaar. Open de editor opnieuw.',
       confirmed: 'Bevestigd',
       unconfirmed: 'Niet bevestigd. Controleer de week voordat je het opnieuw probeert.', weeklyHint: 'Gebruikt in de modus Auto',
+      showPowerButton: 'Aan/uit-knop tonen',
       popup: 'Pop-up', showBar: 'Schemabalk', barHint: 'Zichtbaar op dagen met een actief schema voor deze thermostaat.', entity: 'Thermostaat', windows: 'Ramen', windowsHint: 'Standaard: de raamsensoren in dezelfde kamer. Een open raam wordt getoond zolang de verwarming aan is.', times: 'Tijden op de knoppen',
       content: 'Standaard: verwarmen en kamertemperatuur. Een probleem komt ervoor in de plaats.', cAction: 'Verwarmt of inactief', cRoom: 'Kamertemperatuur', cTarget: 'Doeltemperatuur', cNext: 'Volgende wijziging in schema', cValve: 'Klep open',
       why: 'Deze thermostaat stopt een boost zelf na 5 minuten. Voor langere tijden moet Home Assistant hem laten doorgaan.', creates: 'Dit wordt aangemaakt:', aTimer: 'een timer voor deze thermostaat', aScript: 'een script voor alle thermostaten', howBoost: 'Zo werkt de boost', setUp: 'Boost instellen', ready: 'Langere boosts zijn ingesteld voor deze thermostaat en werken meteen, ook zonder de kaart op te slaan.', newer: 'Er is een nieuwere versie van het script.', renew: 'Script bijwerken', remove: 'Boost verwijderen', sure: 'Echt verwijderen?',
@@ -2654,14 +2732,62 @@
         schedule: schedules.list.length && [this._schedulePage, text.schedule] };
     }
 
+    _heading({ text }) {
+      const root = el('div', 'heater-heading');
+      const icon = el('ha-icon', 'status-icon');
+      const labels = el('div', 'heater-labels');
+      const status = el('h2');
+      const mode = el('p');
+      const readings = el('div', 'heater-estimate');
+      const reading = (name) => {
+        const line = el('div');
+        const value = el('strong');
+        line.append(name, value);
+        readings.append(line);
+        return { line, value };
+      };
+      const room = reading(text.room);
+      const valve = reading(text.valve);
+      labels.append(status, mode);
+      const summary = el('div');
+      summary.append(icon, labels);
+      // ClimateEntityFeature.TURN_OFF and TURN_ON. The thermostat chooses its own mode on wake.
+      const canToggle = (st) => this.params.config.show_power_button !== false &&
+        (st.attributes.supported_features & 384) === 384;
+      const power = powerHeading(root, summary, readings, () => {
+        const { climate, on } = this._d;
+        if (isKnown(climate) && canToggle(climate))
+          this._call('climate', on ? 'turn_off' : 'turn_on', { entity_id: climate.entity_id });
+      });
+      return { root, update: (d) => {
+        const known = isKnown(d.climate);
+        power(d.hass.localize('ui.card.tile.icon_toggle', { name: d.name }) || d.name, known, canToggle(d.climate));
+        const paused = known && isOn(d.pause);
+        const action = d.on && known && d.action && d.hass.formatEntityAttributeValue(d.climate, 'hvac_action');
+        status.textContent = paused ? text.paused : action || d.stateText;
+        const manual = d.boschWeek && d.climate.state === 'heat';
+        mode.textContent = d.on && (paused || action) ? (manual ? text.manualMode : d.stateText) : '';
+        icon.icon = known && !d.on ? 'mdi:radiator-off' : 'mdi:radiator';
+        root.style.setProperty('--status-color', known && d.active && !paused ? d.color : OFF);
+        root.style.setProperty('--color', known && d.on ? d.color : OFF);
+        room.value.textContent = known && d.roomText || '—';
+        const sensor = d.get('pi_heating_demand');
+        const opening = numberOf(sensor);
+        valve.line.hidden = !sensor;
+        valve.value.textContent = known && opening !== undefined ? d.percent(opening) : '—';
+      } };
+    }
+
     _mainPage(d) {
       const { text } = d;
       const id = d.climate.entity_id;
       const has = (flag) => ((d.climate.attributes.supported_features || 0) & flag) !== 0;
       const list = this._problemRows(4);
+      list.push(this._heading(d));
       list.push(this._row({ control: has(1) ? new Native({ type: 'target-temperature' }) : undefined, onInfo: { tap: () => this._openDetails(id) } }, (now) => ({
-        name: text.target, icon: now.on || now.gone ? 'mdi:radiator' : 'mdi:radiator-off', color: now.active ? now.color : OFF,
-        state: now.gone ? now.stateText : [isOn(now.pause) ? text.paused : now.on ? now.actionText : now.stateText, now.roomText], control: { id } })));
+        name: text.target, icon: 'mdi:thermometer', color: now.on ? now.color : OFF, control: { id },
+        state: !has(1) && Number.isFinite(now.target) ? now.temperature(now.target) : undefined })));
+      if (d.modes.length > 1 || d.boost) list.push({ root: el('hr') });
       if (d.modes.length > 1) {
         const choose = (mode) => {
           const now = this._d;
@@ -2948,6 +3074,7 @@
         { name: 'entity', required: true, selector: { entity: { filter: { domain: 'climate' } } } },
         contentSection(text),
         section('popup_section', 'mdi:card-text-outline', [
+          { name: 'show_power_button', selector: { boolean: {} } },
           { name: 'schedule_bar', selector: { boolean: {} } },
         ]),
         section('window_section', 'mdi:window-open-variant', [
@@ -2956,13 +3083,13 @@
       ],
       boost: [{ name: 'boost_minutes', selector: { select: { multiple: true, options: [15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: formatMinutes(n, language) })) } } }],
       last: [interactionsSection()],
-      texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, schedule_bar: text.showBar, boost_minutes: text.times },
+      texts: fieldTexts(text, { windows: text.windows, window_section: text.windows, popup_section: text.popup, show_power_button: text.showPowerButton, schedule_bar: text.showBar, boost_minutes: text.times },
         { windows: text.windowsHint, schedule_bar: text.barHint }),
     };
   }
 
   class HeaterTileEditor extends TileEditor {
-    get _onByDefault() { return [...super._onByDefault, 'schedule_bar']; }
+    get _onByDefault() { return [...super._onByDefault, 'show_power_button', 'schedule_bar']; }
 
     // Empty lists are the default, too.
     _clean(config) {
